@@ -574,10 +574,10 @@ async function KV(request, env, txt = 'ADD.txt', guest) {
 							.card-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}
 							.card-head h2{margin:0;font-size:17px}
 							.hint{color:var(--muted);font-size:12.5px}
-							.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+							.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;align-items:start}
 							.sub-card{
-								border:1px solid var(--border);border-radius:14px;padding:16px;background:var(--bg);
-								display:flex;flex-direction:column;gap:10px;transition:transform .15s ease,box-shadow .15s ease;
+								border:1px solid var(--border);border-radius:14px;padding:14px;background:var(--bg);
+								display:flex;flex-direction:column;gap:10px;align-self:start;transition:transform .15s ease,box-shadow .15s ease;
 							}
 							.sub-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
 							.sub-top{display:flex;align-items:center;justify-content:space-between}
@@ -599,7 +599,7 @@ async function KV(request, env, txt = 'ADD.txt', guest) {
 							}
 							.qr{display:flex;justify-content:center;margin-top:4px}
 							.qr:empty{display:none}
-							.qr img,.qr canvas{background:var(--qr-bg);border-radius:12px;padding:10px;box-shadow:var(--shadow)}
+							.qr img,.qr canvas{width:184px;height:184px;max-width:100%;background:var(--qr-bg);border-radius:12px;padding:8px;box-shadow:var(--shadow)}
 							.toggle{
 								margin-top:18px;background:none;border:none;cursor:pointer;font:inherit;
 								color:var(--accent);font-size:13.5px;padding:4px 0;
@@ -634,10 +634,13 @@ async function KV(request, env, txt = 'ADD.txt', guest) {
 							.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 							@media (prefers-color-scheme: dark){.toast{background:#e2e8f0;color:#0f172a}}
 
+							@media (max-width:900px){
+								.grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+							}
 							@media (max-width:600px){
 								.hero{padding:30px 0 18px}
 								.card{padding:16px}
-								.grid{grid-template-columns:1fr}
+								.grid{grid-template-columns:1fr;gap:12px}
 							}
 
 						</style>
@@ -785,24 +788,43 @@ async function KV(request, env, txt = 'ADD.txt', guest) {
 						</main>
 						<script>
 function showToast(msg){let t=document.getElementById('toast');if(!t){ t=document.createElement('div'); t.id='toast'; document.body.appendChild(t); }t.textContent=msg; t.classList.add('show');clearTimeout(t._tm); t._tm=setTimeout(()=>t.classList.remove('show'),1500);}
-						function copyToClipboard(text, qrcode) {
-						navigator.clipboard.writeText(text).then(() => {
-							showToast('已复制到剪贴板');
-						}).catch(err => {
-							console.error('复制失败:', err);
-						});
-						const qrcodeDiv = document.getElementById(qrcode);
-						qrcodeDiv.innerHTML = '';
-						new QRCode(qrcodeDiv, {
-							text: text,
-							width: 220, // 调整宽度
-							height: 220, // 调整高度
-							colorDark: "#000000", // 二维码颜色
-							colorLight: "#ffffff", // 背景颜色
-							correctLevel: QRCode.CorrectLevel.Q, // 设置纠错级别
-							scale: 1 // 调整像素颗粒度
-						});
-					}
+						function fallbackCopyText(text){
+							return new Promise(function(resolve){
+								try{
+									const ta=document.createElement('textarea');
+									ta.value=text;
+									ta.style.position='fixed';ta.style.top='-9999px';ta.style.opacity='0';
+									document.body.appendChild(ta);ta.focus();ta.select();
+									let ok=false;
+									try{ok=document.execCommand('copy');}catch(e){ok=false;}
+									document.body.removeChild(ta);
+									resolve(ok);
+								}catch(e){resolve(false);}
+							});
+						}
+							async function copyToClipboard(text, qrcode){
+								const qrcodeDiv=document.getElementById(qrcode);
+								let copied=false;
+								if(navigator.clipboard && navigator.clipboard.writeText){
+									try{ await navigator.clipboard.writeText(text); copied=true; }
+									catch(e){ copied=await fallbackCopyText(text); }
+								} else {
+									copied=await fallbackCopyText(text);
+								}
+								if(!copied){ showToast('复制失败，请手动选择链接复制'); return; }
+								showToast('已复制到剪贴板');
+								if(qrcodeDiv.childElementCount>0){ qrcodeDiv.innerHTML=''; return; }
+								qrcodeDiv.innerHTML='';
+								new QRCode(qrcodeDiv,{
+									text:text,
+									width:184,
+									height:184,
+									colorDark:"#000000",
+									colorLight:"#ffffff",
+									correctLevel:QRCode.CorrectLevel.Q,
+									scale:1
+								});
+							}
 						
 					if (document.querySelector('.editor')) {
 						let timer;
