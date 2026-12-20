@@ -113,6 +113,7 @@ export default {
 			let req_data = MainData;
 
 			let 追加UA = 'v2rayn';
+			if (url.searchParams.has('sub')) 订阅格式 = 'auto';
 			if (url.searchParams.has('b64') || url.searchParams.has('base64')) 订阅格式 = 'base64';
 			else if (url.searchParams.has('clash')) 追加UA = 'clash';
 			else if (url.searchParams.has('singbox')) 追加UA = 'singbox';
@@ -189,6 +190,16 @@ export default {
 				"Pragma": "no-cache",
 				//"Subscription-Userinfo": `upload=${UD}; download=${UD}; total=${total}; expire=${expire}`,
 			};
+
+			// 各类型自定义配置：保存过内容就原样返回，留空才走下方自动转换
+			if (env.KV) {
+				const fmtKeyMap = { base64: 'b64', singbox: 'sb', clash: 'clash', surge: 'surge', quanx: 'quanx', loon: 'loon', mixed: 'auto' };
+				const fmtKey = fmtKeyMap[订阅格式] || 'auto';
+				const customContent = (await env.KV.get('LINK.' + fmtKey)) || '';
+				if (customContent.trim()) {
+					return new Response(customContent, { headers: responseHeaders });
+				}
+			}
 
 			if (订阅格式 == 'base64' || token == fakeToken) {
 				return new Response(base64Data, { headers: responseHeaders });
@@ -495,8 +506,21 @@ async function KV(request, env, txt = 'ADD.txt', guest) {
 		if (request.method === "POST") {
 			if (!env.KV) return new Response("未绑定KV空间", { status: 400 });
 			try {
-				const content = await request.text();
-				await env.KV.put(txt, content);
+				const raw = await request.text();
+				let saveKey = txt; // 默认存聚合源 LINK.txt
+				let content = raw;
+				const trimmed = (raw || '').trim();
+				if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+					try {
+						const obj = JSON.parse(trimmed);
+						if (obj && typeof obj.key === 'string') {
+							const safeKey = obj.key.replace(/[^a-z0-9]/gi, '');
+							if (safeKey) saveKey = 'LINK.' + safeKey;
+							content = obj.content ?? '';
+						}
+					} catch (e) { content = raw; }
+				}
+				await env.KV.put(saveKey, content);
 				return new Response("保存成功");
 			} catch (error) {
 				console.error('保存KV时发生错误:', error);
@@ -515,6 +539,12 @@ async function KV(request, env, txt = 'ADD.txt', guest) {
 				console.error('读取KV时发生错误:', error);
 				content = '读取数据时发生错误: ' + error.message;
 			}
+		}
+
+		const fmtKeys = ['auto', 'b64', 'clash', 'sb', 'surge', 'loon'];
+		const customMap = {};
+		for (const fk of fmtKeys) {
+			try { customMap[fk] = (await env.KV.get('LINK.' + fk)) || ''; } catch (e) { customMap[fk] = ''; }
 		}
 
 					const safeFileName = escapeHTML(FileName);
@@ -612,6 +642,9 @@ async function KV(request, env, txt = 'ADD.txt', guest) {
 							.meta>div{border:1px solid var(--border);border-radius:12px;padding:14px;background:var(--bg)}
 							.meta dt{font-size:12px;color:var(--muted);margin-bottom:6px}
 							.meta dd{margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;word-break:break-all}
+							.fmt-list{display:grid;gap:16px}
+							.fmt-box{border:1px solid var(--border);border-radius:14px;padding:14px;background:var(--bg);display:flex;flex-direction:column;gap:10px}
+							.fmt-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 							.editor{
 								width:100%;min-height:260px;resize:vertical;
 								border:1px solid var(--border);border-radius:12px;background:var(--bg);color:var(--text);
@@ -781,6 +814,44 @@ async function KV(request, env, txt = 'ADD.txt', guest) {
 								` : '<p class="muted">请绑定 <strong>变量名称</strong> 为 <strong>KV</strong> 的 KV 命名空间</p>'}
 							</section>
 
+							<section class="card">
+								<div class="card-head"><h2>各类型自定义配置</h2><span class="hint">填了就原样返回；留空则由后端自动转换</span></div>
+								${hasKV ? `
+								<div class="fmt-list">
+									<div class="fmt-box">
+										<div class="fmt-head"><span class="badge">Auto</span><span class="hint">明文节点 / 混合链接</span></div>
+										<textarea class="editor" id="fmt_auto" placeholder="粘贴 Auto 类型要下发的完整内容；留空则自动转换">${escapeHTML(customMap.auto)}</textarea>
+										<div class="save-row"><button class="save-btn" onclick="saveFormat('auto', this)">保存 Auto</button><span class="save-status" id="status_auto"></span></div>
+									</div>
+									<div class="fmt-box">
+										<div class="fmt-head"><span class="badge">Base64</span><span class="hint">Base64 编码串</span></div>
+										<textarea class="editor" id="fmt_b64" placeholder="粘贴 Base64 订阅内容；留空则自动转换">${escapeHTML(customMap.b64)}</textarea>
+										<div class="save-row"><button class="save-btn" onclick="saveFormat('b64', this)">保存 Base64</button><span class="save-status" id="status_b64"></span></div>
+									</div>
+									<div class="fmt-box">
+										<div class="fmt-head"><span class="badge">Clash</span><span class="hint">完整 Clash / Mihomo YAML</span></div>
+										<textarea class="editor" id="fmt_clash" placeholder="粘贴完整 Clash YAML 配置；留空则自动转换">${escapeHTML(customMap.clash)}</textarea>
+										<div class="save-row"><button class="save-btn" onclick="saveFormat('clash', this)">保存 Clash</button><span class="save-status" id="status_clash"></span></div>
+									</div>
+									<div class="fmt-box">
+										<div class="fmt-head"><span class="badge">Sing-box</span><span class="hint">完整 Sing-box JSON</span></div>
+										<textarea class="editor" id="fmt_sb" placeholder="粘贴完整 Sing-box JSON；留空则自动转换">${escapeHTML(customMap.sb)}</textarea>
+										<div class="save-row"><button class="save-btn" onclick="saveFormat('sb', this)">保存 Sing-box</button><span class="save-status" id="status_sb"></span></div>
+									</div>
+									<div class="fmt-box">
+										<div class="fmt-head"><span class="badge">Surge</span><span class="hint">完整 Surge 配置</span></div>
+										<textarea class="editor" id="fmt_surge" placeholder="粘贴完整 Surge 配置；留空则自动转换">${escapeHTML(customMap.surge)}</textarea>
+										<div class="save-row"><button class="save-btn" onclick="saveFormat('surge', this)">保存 Surge</button><span class="save-status" id="status_surge"></span></div>
+									</div>
+									<div class="fmt-box">
+										<div class="fmt-head"><span class="badge">Loon</span><span class="hint">完整 Loon 配置</span></div>
+										<textarea class="editor" id="fmt_loon" placeholder="粘贴完整 Loon 配置；留空则自动转换">${escapeHTML(customMap.loon)}</textarea>
+										<div class="save-row"><button class="save-btn" onclick="saveFormat('loon', this)">保存 Loon</button><span class="save-status" id="status_loon"></span></div>
+									</div>
+								</div>
+								` : '<p class="muted">请绑定 <strong>变量名称</strong> 为 <strong>KV</strong> 的 KV 命名空间</p>'}
+							</section>
+
 							<footer class="foot">
 								${decodeURIComponent(atob('dGVsZWdyYW0lMjAlRTQlQkElQTQlRTYlQjUlODElRTclQkUlQTQlMjAlRTYlOEElODAlRTYlOUMlQUYlRTUlQTQlQTclRTQlQkQlQUMlN0UlRTUlOUMlQTglRTclQkElQkYlRTUlOEYlOTElRTclODklOEMhJTNDYnIlM0UKJTNDYSUyMGhyZWYlM0QlMjdodHRwcyUzQSUyRiUyRnQubWUlMkZDTUxpdXNzc3MlMjclM0VodHRwcyUzQSUyRiUyRnQubWUlMkZDTUxpdXNzc3MlM0MlMkZhJTNFJTNDYnIlM0UKLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tJTNDYnIlM0UKZ2l0aHViJTIwJUU5JUExJUI5JUU3JTlCJUFFJUU1JTlDJUIwJUU1JTlEJTgwJTIwU3RhciFTdGFyIVN0YXIhISElM0NiciUzRQolM0NhJTIwaHJlZiUzRCUyN2h0dHBzJTNBJTJGJTJGZ2l0aHViLmNvbSUyRmNtbGl1JTJGQ0YtV29ya2Vycy1TVUIlMjclM0VodHRwcyUzQSUyRiUyRmdpdGh1Yi5jb20lMkZjbWxpdSUyRkNGLVdvcmtlcnMtU1VCJTNDJTJGYSUzRSUzQ2JyJTNFCi0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLSUzQ2JyJTNFCiUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMw=='))}
 								<div class="ua">UA: <strong>${safeUserAgent}</strong></div>
@@ -941,6 +1012,32 @@ function showToast(msg){let t=document.getElementById('toast');if(!t){ t=documen
 						});
 					}
 
+					async function saveFormat(key, button){
+						const ta = document.getElementById('fmt_' + key);
+						const status = document.getElementById('status_' + key);
+						if(!ta){ return; }
+						const content = ta.value || '';
+						button.disabled = true;
+						button.textContent = '保存中…';
+						try{
+							const resp = await fetch(window.location.href, {
+								method: 'POST',
+								headers: {'Content-Type': 'application/json;charset=UTF-8'},
+								body: JSON.stringify({key: key, content: content}),
+								cache: 'no-cache'
+							});
+							if(!resp.ok){ throw new Error('HTTP ' + resp.status); }
+							ta.defaultValue = content;
+							const now = new Date().toLocaleString();
+							if(status){ status.textContent = '已保存 ' + now; }
+							button.textContent = '保存';
+							button.disabled = false;
+						}catch(e){
+							if(status){ status.textContent = '保存失败: ' + e.message; }
+							button.textContent = '保存';
+							button.disabled = false;
+						}
+					}
 					function toggleNotice() {
 						const noticeContent = document.getElementById('noticeContent');
 						const noticeToggle = document.getElementById('noticeToggle');
