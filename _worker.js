@@ -185,6 +185,8 @@ export default {
 				"content-type": "text/plain; charset=utf-8",
 				"Profile-Update-Interval": `${SUBUpdateTime}`,
 				"Profile-web-page-url": request.url.includes('?') ? request.url.split('?')[0] : request.url,
+				"Cache-Control": "no-store, no-cache, must-revalidate",
+				"Pragma": "no-cache",
 				//"Subscription-Userinfo": `upload=${UD}; download=${UD}; total=${total}; expire=${expire}`,
 			};
 
@@ -228,34 +230,17 @@ async function ADD(envadd) {
 }
 
 async function nginx() {
-	const text = `
-	<!DOCTYPE html>
-	<html>
-	<head>
-	<title>Welcome to nginx!</title>
-	<style>
-		body {
-			width: 35em;
-			margin: 0 auto;
-			font-family: Tahoma, Verdana, Arial, sans-serif;
-		}
-	</style>
-	</head>
-	<body>
-	<h1>Welcome to nginx!</h1>
-	<p>If you see this page, the nginx web server is successfully installed and
-	working. Further configuration is required.</p>
-	
-	<p>For online documentation and support please refer to
-	<a href="http://nginx.org/">nginx.org</a>.<br/>
-	Commercial support is available at
-	<a href="http://nginx.com/">nginx.com</a>.</p>
-	
-	<p><em>Thank you for using nginx.</em></p>
-	</body>
-	</html>
-	`
-	return text;
+	return `<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><title>服务已就绪</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f6fb;--panel:#fff;--fg:#172033;--muted:#69758a;--line:#e5e9f2;--accent:#625bf6}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1020;--panel:#151d30;--fg:#edf1fb;--muted:#9ba8bd;--line:#29344b}}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--accent) 13%,transparent),transparent 55%),var(--bg);font:15px/1.7 system-ui,-apple-system,"Segoe UI","PingFang SC",sans-serif;color:var(--fg)}
+main{width:min(100%,520px);padding:42px;border:1px solid var(--line);border-radius:24px;background:var(--panel);box-shadow:0 24px 70px #00000012;text-align:center}.mark{width:58px;height:58px;margin:0 auto 20px;display:grid;place-items:center;border-radius:18px;background:linear-gradient(135deg,#716bff,#25b8d8);color:white;font-size:28px}h1{margin:0 0 8px;font-size:25px;letter-spacing:-.5px}p{margin:0;color:var(--muted)}.status{display:inline-flex;align-items:center;gap:8px;margin-top:26px;padding:8px 13px;border:1px solid var(--line);border-radius:999px;font-size:13px;color:var(--muted)}.dot{width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 4px #22c55e20}
+</style></head><body><main><div class="mark">⌁</div><h1>服务已就绪</h1><p>订阅服务正在运行。请通过专属订阅入口访问管理面板。</p><div class="status"><span class="dot"></span> Cloudflare Worker 正常响应</div></main></body></html>`;
 }
 
 async function sendMessage(type, ip, add_data = "") {
@@ -380,7 +365,7 @@ async function getSUB(api, request, 追加UA, userAgentHeader) {
 
 	try {
 		// 使用Promise.allSettled等待所有API请求完成，无论成功或失败
-		const responses = await Promise.allSettled(api.map(apiUrl => getUrl(request, apiUrl, 追加UA, userAgentHeader).then(response => response.ok ? response.text() : Promise.reject(response))));
+		const responses = await Promise.allSettled(api.map(apiUrl => getUrl(request, apiUrl, 追加UA, userAgentHeader, controller.signal).then(response => response.ok ? response.text() : Promise.reject(response))));
 
 		// 遍历所有响应
 		const modifiedResponses = responses.map((response, index) => {
@@ -444,7 +429,7 @@ async function getSUB(api, request, 追加UA, userAgentHeader) {
 	return [订阅内容, 订阅转换URLs];
 }
 
-async function getUrl(request, targetUrl, 追加UA, userAgentHeader) {
+async function getUrl(request, targetUrl, 追加UA, userAgentHeader, signal) {
 	// 设置自定义 User-Agent
 	const newHeaders = new Headers(request.headers);
 	newHeaders.set("User-Agent", `${atob('djJyYXlOLzYuNDU=')} cmliu/CF-Workers-SUB ${追加UA}(${userAgentHeader})`);
@@ -455,6 +440,7 @@ async function getUrl(request, targetUrl, 追加UA, userAgentHeader) {
 		headers: newHeaders,
 		body: request.method === "GET" ? null : request.body,
 		redirect: "follow",
+		signal,
 		cf: {
 			// 忽略SSL证书验证
 			insecureSkipVerify: true,
@@ -478,8 +464,10 @@ async function getUrl(request, targetUrl, 追加UA, userAgentHeader) {
 function isValidBase64(str) {
 	// 先移除所有空白字符(空格、换行、回车等)
 	const cleanStr = str.replace(/\s/g, '');
-	const base64Regex = /^[A-Za-z0-9+/=]+$/;
-	return base64Regex.test(cleanStr);
+	if (!cleanStr || cleanStr.length % 4 !== 0) return false;
+	const base64Regex = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+	if (!base64Regex.test(cleanStr)) return false;
+	try { atob(cleanStr); return true; } catch { return false; }
 }
 
 async function 迁移地址列表(env, txt = 'ADD.txt') {
@@ -494,6 +482,10 @@ async function 迁移地址列表(env, txt = 'ADD.txt') {
 		return true;
 	}
 	return false;
+}
+
+function escapeHTML(value) {
+	return String(value ?? '').replace(/[&<>\"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#39;' }[char]));
 }
 
 async function KV(request, env, txt = 'ADD.txt', guest) {
@@ -525,11 +517,18 @@ async function KV(request, env, txt = 'ADD.txt', guest) {
 			}
 		}
 
-					const html = `
+					const safeFileName = escapeHTML(FileName);
+			const safeGuest = escapeHTML(guest);
+			const safeSubConfig = escapeHTML(subConfig);
+			const safeSubConverter = escapeHTML(`${subProtocol}://${subConverter}`);
+			const safeUserAgent = escapeHTML(request.headers.get('User-Agent'));
+			const tokenPath = encodeURIComponent(mytoken);
+			const guestTokenQuery = encodeURIComponent(guest);
+			const html = `
 				<!DOCTYPE html>
 				<html lang="zh-CN">
 					<head>
-						<title>${FileName} 订阅中心</title>
+						<title>${safeFileName} 订阅中心</title>
 						<meta charset="utf-8">
 						<meta name="viewport" content="width=device-width, initial-scale=1">
 						<style>
@@ -648,7 +647,7 @@ async function KV(request, env, txt = 'ADD.txt', guest) {
 						<main class="wrap">
 							<header class="hero">
 								<div class="hero-icon">⌁</div>
-								<h1>${FileName}</h1>
+								<h1>${safeFileName}</h1>
 								<p>点击订阅地址即可复制链接并生成二维码，一条链接适配多种客户端。</p>
 							</header>
 
@@ -658,102 +657,102 @@ async function KV(request, env, txt = 'ADD.txt', guest) {
 						<div class="sub-card">
 							<div class="sub-top">
 								<span class="badge">Auto</span>
-								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/${mytoken}?sub','qrcode_0')">复制</button>
+								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/${tokenPath}?sub','qrcode_0')">复制</button>
 							</div>
-							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/${mytoken}?sub','qrcode_0')" title="https://${url.hostname}/${mytoken}">https://${url.hostname}/${mytoken}</a>
+							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/${tokenPath}?sub','qrcode_0')" title="https://${url.hostname}/${tokenPath}">https://${url.hostname}/${tokenPath}</a>
 							<div id="qrcode_0" class="qr"></div>
 						</div>
 						<div class="sub-card">
 							<div class="sub-top">
 								<span class="badge">b64</span>
-								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/${mytoken}?b64','qrcode_1')">复制</button>
+								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/${tokenPath}?b64','qrcode_1')">复制</button>
 							</div>
-							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/${mytoken}?b64','qrcode_1')" title="https://${url.hostname}/${mytoken}?b64">https://${url.hostname}/${mytoken}?b64</a>
+							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/${tokenPath}?b64','qrcode_1')" title="https://${url.hostname}/${tokenPath}?b64">https://${url.hostname}/${tokenPath}?b64</a>
 							<div id="qrcode_1" class="qr"></div>
 						</div>
 						<div class="sub-card">
 							<div class="sub-top">
 								<span class="badge">clash</span>
-								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/${mytoken}?clash','qrcode_2')">复制</button>
+								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/${tokenPath}?clash','qrcode_2')">复制</button>
 							</div>
-							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/${mytoken}?clash','qrcode_2')" title="https://${url.hostname}/${mytoken}?clash">https://${url.hostname}/${mytoken}?clash</a>
+							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/${tokenPath}?clash','qrcode_2')" title="https://${url.hostname}/${tokenPath}?clash">https://${url.hostname}/${tokenPath}?clash</a>
 							<div id="qrcode_2" class="qr"></div>
 						</div>
 						<div class="sub-card">
 							<div class="sub-top">
 								<span class="badge">sb</span>
-								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/${mytoken}?sb','qrcode_3')">复制</button>
+								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/${tokenPath}?sb','qrcode_3')">复制</button>
 							</div>
-							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/${mytoken}?sb','qrcode_3')" title="https://${url.hostname}/${mytoken}?sb">https://${url.hostname}/${mytoken}?sb</a>
+							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/${tokenPath}?sb','qrcode_3')" title="https://${url.hostname}/${tokenPath}?sb">https://${url.hostname}/${tokenPath}?sb</a>
 							<div id="qrcode_3" class="qr"></div>
 						</div>
 						<div class="sub-card">
 							<div class="sub-top">
 								<span class="badge">surge</span>
-								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/${mytoken}?surge','qrcode_4')">复制</button>
+								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/${tokenPath}?surge','qrcode_4')">复制</button>
 							</div>
-							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/${mytoken}?surge','qrcode_4')" title="https://${url.hostname}/${mytoken}?surge">https://${url.hostname}/${mytoken}?surge</a>
+							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/${tokenPath}?surge','qrcode_4')" title="https://${url.hostname}/${tokenPath}?surge">https://${url.hostname}/${tokenPath}?surge</a>
 							<div id="qrcode_4" class="qr"></div>
 						</div>
 						<div class="sub-card">
 							<div class="sub-top">
 								<span class="badge">loon</span>
-								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/${mytoken}?loon','qrcode_5')">复制</button>
+								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/${tokenPath}?loon','qrcode_5')">复制</button>
 							</div>
-							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/${mytoken}?loon','qrcode_5')" title="https://${url.hostname}/${mytoken}?loon">https://${url.hostname}/${mytoken}?loon</a>
+							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/${tokenPath}?loon','qrcode_5')" title="https://${url.hostname}/${tokenPath}?loon">https://${url.hostname}/${tokenPath}?loon</a>
 							<div id="qrcode_5" class="qr"></div>
 						</div>
 								</div>
 								<button class="toggle" id="noticeToggle" onclick="toggleNotice()">查看访客订阅 ∨</button>
 								<div id="noticeContent" class="notice" style="display: none;">
-									<p class="muted">访客订阅只能使用订阅功能，无法查看配置页。<br>GUEST（访客 TOKEN）：<strong>${guest}</strong></p>
+									<p class="muted">访客订阅只能使用订阅功能，无法查看配置页。<br>GUEST（访客 TOKEN）：<strong>${safeGuest}</strong></p>
 									<div class="grid">
 						<div class="sub-card">
 							<div class="sub-top">
 								<span class="badge">Auto</span>
-								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guest}','guest_0')">复制</button>
+								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guestTokenQuery}','guest_0')">复制</button>
 							</div>
-							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guest}','guest_0')" title="https://${url.hostname}/sub?token=${guest}">https://${url.hostname}/sub?token=${guest}</a>
+							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guestTokenQuery}','guest_0')" title="https://${url.hostname}/sub?token=${guestTokenQuery}">https://${url.hostname}/sub?token=${guestTokenQuery}</a>
 							<div id="guest_0" class="qr"></div>
 						</div>
 						<div class="sub-card">
 							<div class="sub-top">
 								<span class="badge">b64</span>
-								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guest}&b64','guest_1')">复制</button>
+								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guestTokenQuery}&b64','guest_1')">复制</button>
 							</div>
-							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guest}&b64','guest_1')" title="https://${url.hostname}/sub?token=${guest}&b64">https://${url.hostname}/sub?token=${guest}&b64</a>
+							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guestTokenQuery}&b64','guest_1')" title="https://${url.hostname}/sub?token=${guestTokenQuery}&b64">https://${url.hostname}/sub?token=${guestTokenQuery}&b64</a>
 							<div id="guest_1" class="qr"></div>
 						</div>
 						<div class="sub-card">
 							<div class="sub-top">
 								<span class="badge">clash</span>
-								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guest}&clash','guest_2')">复制</button>
+								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guestTokenQuery}&clash','guest_2')">复制</button>
 							</div>
-							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guest}&clash','guest_2')" title="https://${url.hostname}/sub?token=${guest}&clash">https://${url.hostname}/sub?token=${guest}&clash</a>
+							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guestTokenQuery}&clash','guest_2')" title="https://${url.hostname}/sub?token=${guestTokenQuery}&clash">https://${url.hostname}/sub?token=${guestTokenQuery}&clash</a>
 							<div id="guest_2" class="qr"></div>
 						</div>
 						<div class="sub-card">
 							<div class="sub-top">
 								<span class="badge">sb</span>
-								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guest}&sb','guest_3')">复制</button>
+								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guestTokenQuery}&sb','guest_3')">复制</button>
 							</div>
-							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guest}&sb','guest_3')" title="https://${url.hostname}/sub?token=${guest}&sb">https://${url.hostname}/sub?token=${guest}&sb</a>
+							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guestTokenQuery}&sb','guest_3')" title="https://${url.hostname}/sub?token=${guestTokenQuery}&sb">https://${url.hostname}/sub?token=${guestTokenQuery}&sb</a>
 							<div id="guest_3" class="qr"></div>
 						</div>
 						<div class="sub-card">
 							<div class="sub-top">
 								<span class="badge">surge</span>
-								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guest}&surge','guest_4')">复制</button>
+								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guestTokenQuery}&surge','guest_4')">复制</button>
 							</div>
-							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guest}&surge','guest_4')" title="https://${url.hostname}/sub?token=${guest}&surge">https://${url.hostname}/sub?token=${guest}&surge</a>
+							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guestTokenQuery}&surge','guest_4')" title="https://${url.hostname}/sub?token=${guestTokenQuery}&surge">https://${url.hostname}/sub?token=${guestTokenQuery}&surge</a>
 							<div id="guest_4" class="qr"></div>
 						</div>
 						<div class="sub-card">
 							<div class="sub-top">
 								<span class="badge">loon</span>
-								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guest}&loon','guest_5')">复制</button>
+								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guestTokenQuery}&loon','guest_5')">复制</button>
 							</div>
-							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guest}&loon','guest_5')" title="https://${url.hostname}/sub?token=${guest}&loon">https://${url.hostname}/sub?token=${guest}&loon</a>
+							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guestTokenQuery}&loon','guest_5')" title="https://${url.hostname}/sub?token=${guestTokenQuery}&loon">https://${url.hostname}/sub?token=${guestTokenQuery}&loon</a>
 							<div id="guest_5" class="qr"></div>
 						</div>
 									</div>
@@ -763,15 +762,15 @@ async function KV(request, env, txt = 'ADD.txt', guest) {
 							<section class="card">
 								<div class="card-head"><h2>订阅转换配置</h2></div>
 								<dl class="meta">
-									<div><dt>SUBAPI（转换后端）</dt><dd>${subProtocol}://${subConverter}</dd></div>
-									<div><dt>SUBCONFIG（配置文件）</dt><dd>${subConfig}</dd></div>
+									<div><dt>SUBAPI（转换后端）</dt><dd>${safeSubConverter}</dd></div>
+									<div><dt>SUBCONFIG（配置文件）</dt><dd>${safeSubConfig}</dd></div>
 								</dl>
 							</section>
 
 							<section class="card">
-								<div class="card-head"><h2>${FileName} 汇聚订阅编辑</h2></div>
+								<div class="card-head"><h2>${safeFileName} 汇聚订阅编辑</h2></div>
 								${hasKV ? `
-								<textarea class="editor" placeholder="${decodeURIComponent(atob('TElOSyVFNyVBNCVCQSVFNCVCRSU4QiVFRiVCQyU4OCVFNCVCOCU4MCVFOCVBMSU4QyVFNCVCOCU4MCVFNCVCOCVBQSVFOCU4QSU4MiVFNyU4MiVCOSVFOSU5MyVCRSVFNiU4RSVBNSVFNSU4RCVCMyVFNSU4RiVBRiVFRiVCQyU4OSVFRiVCQyU5QQp2bGVzcyUzQSUyRiUyRjI0NmFhNzk1LTA2MzctNGY0Yy04ZjY0LTJjOGZiMjRjMWJhZCU0MDEyNy4wLjAuMSUzQTEyMzQlM0ZlbmNyeXB0aW9uJTNEbm9uZSUyNnNlY3VyaXR5JTNEdGxzJTI2c25pJTNEVEcuQ01MaXVzc3NzLmxvc2V5b3VyaXAuY29tJTI2YWxsb3dJbnNlY3VyZSUzRDElMjZ0eXBlJTNEd3MlMjZob3N0JTNEVEcuQ01MaXVzc3NzLmxvc2V5b3VyaXAuY29tJTI2cGF0aCUzRCUyNTJGJTI1M0ZlZCUyNTNEMjU2MCUyM0NGbmF0CnRyb2phbiUzQSUyRiUyRmFhNmRkZDJmLWQxY2YtNGE1Mi1iYTFiLTI2NDBjNDFhNzg1NiU0MDIxOC4xOTAuMjMwLjIwNyUzQTQxMjg4JTNGc2VjdXJpdHklM0R0bHMlMjZzbmklM0RoazEyLmJpbGliaWxpLmNvbSUyNmFsbG93SW5zZWN1cmUlM0QxJTI2dHlwZSUzRHRjcCUyNmhlYWRlclR5cGUlM0Rub25lJTIzSEsKc3MlM0ElMkYlMkZZMmhoWTJoaE1qQXRhV1YwWmkxd2IyeDVNVE13TlRveVJYUlFjVzQyU0ZscVZVNWpTRzlvVEdaVmNFWlJkMjVtYWtORFVUVnRhREZ0U21SRlRVTkNkV04xVjFvNVVERjFaR3RTUzBodVZuaDFielUxYXpGTFdIb3lSbTgyYW5KbmRERTRWelkyYjNCMGVURmxOR0p0TVdwNlprTm1RbUklMjUzRCU0MDg0LjE5LjMxLjYzJTNBNTA4NDElMjNERQoKCiVFOCVBRSVBMiVFOSU5OCU4NSVFOSU5MyVCRSVFNiU4RSVBNSVFNyVBNCVCQSVFNCVCRSU4QiVFRiVCQyU4OCVFNCVCOCU4MCVFOCVBMSU4QyVFNCVCOCU4MCVFNiU5RCVBMSVFOCVBRSVBMiVFOSU5OCU4NSVFOSU5MyVCRSVFNiU4RSVBNSVFNSU4RCVCMyVFNSU4RiVBRiVFRiVCQyU4OSVFRiVCQyU5QQpodHRwcyUzQSUyRiUyRnN1Yi54Zi5mcmVlLmhyJTJGYXV0bw=='))}" id="content">${content}</textarea>
+								<textarea class="editor" placeholder="${decodeURIComponent(atob('TElOSyVFNyVBNCVCQSVFNCVCRSU4QiVFRiVCQyU4OCVFNCVCOCU4MCVFOCVBMSU4QyVFNCVCOCU4MCVFNCVCOCVBQSVFOCU4QSU4MiVFNyU4MiVCOSVFOSU5MyVCRSVFNiU4RSVBNSVFNSU4RCVCMyVFNSU4RiVBRiVFRiVCQyU4OSVFRiVCQyU5QQp2bGVzcyUzQSUyRiUyRjI0NmFhNzk1LTA2MzctNGY0Yy04ZjY0LTJjOGZiMjRjMWJhZCU0MDEyNy4wLjAuMSUzQTEyMzQlM0ZlbmNyeXB0aW9uJTNEbm9uZSUyNnNlY3VyaXR5JTNEdGxzJTI2c25pJTNEVEcuQ01MaXVzc3NzLmxvc2V5b3VyaXAuY29tJTI2YWxsb3dJbnNlY3VyZSUzRDElMjZ0eXBlJTNEd3MlMjZob3N0JTNEVEcuQ01MaXVzc3NzLmxvc2V5b3VyaXAuY29tJTI2cGF0aCUzRCUyNTJGJTI1M0ZlZCUyNTNEMjU2MCUyM0NGbmF0CnRyb2phbiUzQSUyRiUyRmFhNmRkZDJmLWQxY2YtNGE1Mi1iYTFiLTI2NDBjNDFhNzg1NiU0MDIxOC4xOTAuMjMwLjIwNyUzQTQxMjg4JTNGc2VjdXJpdHklM0R0bHMlMjZzbmklM0RoazEyLmJpbGliaWxpLmNvbSUyNmFsbG93SW5zZWN1cmUlM0QxJTI2dHlwZSUzRHRjcCUyNmhlYWRlclR5cGUlM0Rub25lJTIzSEsKc3MlM0ElMkYlMkZZMmhoWTJoaE1qQXRhV1YwWmkxd2IyeDVNVE13TlRveVJYUlFjVzQyU0ZscVZVNWpTRzlvVEdaVmNFWlJkMjVtYWtORFVUVnRhREZ0U21SRlRVTkNkV04xVjFvNVVERjFaR3RTUzBodVZuaDFielUxYXpGTFdIb3lSbTgyYW5KbmRERTRWelkyYjNCMGVURmxOR0p0TVdwNlprTm1RbUklMjUzRCU0MDg0LjE5LjMxLjYzJTNBNTA4NDElMjNERQoKCiVFOCVBRSVBMiVFOSU5OCU4NSVFOSU5MyVCRSVFNiU4RSVBNSVFNyVBNCVCQSVFNCVCRSU4QiVFRiVCQyU4OCVFNCVCOCU4MCVFOCVBMSU4QyVFNCVCOCU4MCVFNiU5RCVBMSVFOCVBRSVBMiVFOSU5OCU4NSVFOSU5MyVCRSVFNiU4RSVBNSVFNSU4RCVCMyVFNSU4RiVBRiVFRiVCQyU4OSVFRiVCQyU5QQpodHRwcyUzQSUyRiUyRnN1Yi54Zi5mcmVlLmhyJTJGYXV0bw=='))}" id="content">${escapeHTML(content)}</textarea>
 								<div class="save-row">
 									<button class="save-btn" onclick="saveContent(this)">保存</button>
 									<span class="save-status" id="saveStatus"></span>
@@ -781,7 +780,7 @@ async function KV(request, env, txt = 'ADD.txt', guest) {
 
 							<footer class="foot">
 								${decodeURIComponent(atob('dGVsZWdyYW0lMjAlRTQlQkElQTQlRTYlQjUlODElRTclQkUlQTQlMjAlRTYlOEElODAlRTYlOUMlQUYlRTUlQTQlQTclRTQlQkQlQUMlN0UlRTUlOUMlQTglRTclQkElQkYlRTUlOEYlOTElRTclODklOEMhJTNDYnIlM0UKJTNDYSUyMGhyZWYlM0QlMjdodHRwcyUzQSUyRiUyRnQubWUlMkZDTUxpdXNzc3MlMjclM0VodHRwcyUzQSUyRiUyRnQubWUlMkZDTUxpdXNzc3MlM0MlMkZhJTNFJTNDYnIlM0UKLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tJTNDYnIlM0UKZ2l0aHViJTIwJUU5JUExJUI5JUU3JTlCJUFFJUU1JTlDJUIwJUU1JTlEJTgwJTIwU3RhciFTdGFyIVN0YXIhISElM0NiciUzRQolM0NhJTIwaHJlZiUzRCUyN2h0dHBzJTNBJTJGJTJGZ2l0aHViLmNvbSUyRmNtbGl1JTJGQ0YtV29ya2Vycy1TVUIlMjclM0VodHRwcyUzQSUyRiUyRmdpdGh1Yi5jb20lMkZjbWxpdSUyRkNGLVdvcmtlcnMtU1VCJTNDJTJGYSUzRSUzQ2JyJTNFCi0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLSUzQ2JyJTNFCiUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMw=='))}
-								<div class="ua">UA: <strong>${request.headers.get('User-Agent')}</strong></div>
+								<div class="ua">UA: <strong>${safeUserAgent}</strong></div>
 							</footer>
 						</main>
 						<script>
@@ -942,7 +941,12 @@ function showToast(msg){let t=document.getElementById('toast');if(!t){ t=documen
 			`;
 
 		return new Response(html, {
-			headers: { "Content-Type": "text/html;charset=utf-8" }
+			headers: {
+				"Content-Type": "text/html;charset=utf-8",
+				"Cache-Control": "no-store",
+				"X-Content-Type-Options": "nosniff",
+				"Referrer-Policy": "strict-origin-when-cross-origin"
+			}
 		});
 	} catch (error) {
 		console.error('处理请求时发生错误:', error);

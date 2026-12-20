@@ -119,3 +119,17 @@
 
 # 🙏 致谢
 [Alice Networks LTD](https://alicenetworks.net/)，[mianayang](https://github.com/mianayang/myself/blob/main/cf-workers/sub/sub.js)、[ACL4SSR](https://github.com/ACL4SSR/ACL4SSR/tree/master/Clash/config)、[肥羊](https://sub.v1.mk/)
+
+---
+
+## ✨ 本地优化说明
+
+此版本在保留原有订阅聚合、KV 编辑、访客订阅及多客户端格式转换逻辑的基础上，做了以下调整：
+
+- **管理页细节优化**：保留原有响应式布局和浅色/深色模式，同时优化未授权访问时的默认提示页。
+- **订阅请求超时生效**：修复原先创建了 `AbortController`、却没有把 `signal` 传递给实际请求的问题，订阅源请求现在会受到既定超时控制。
+- **输入输出处理更稳妥**：增强 Base64 订阅内容校验，并对管理页面中动态显示的名称、访客令牌、配置地址及 UA 做 HTML 转义。
+- **减少敏感内容缓存**：订阅响应和管理页面增加禁止缓存相关响应头，并为管理页面增加基础安全响应头。
+- **保留部署方式**：仍使用单文件 Cloudflare Worker，继续支持原有 `TOKEN`、`GUEST`、`KV`、`LINK`、`SUBAPI` 等配置。
+
+> 提示：本地优化版没有改变订阅转换后端的工作方式。非 Base64 订阅源仍可能需要调用 `SUBAPI`；请继续使用可信的转换后端，并妥善保管主订阅入口和访客令牌。
