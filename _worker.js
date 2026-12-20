@@ -525,144 +525,270 @@ async function KV(request, env, txt = 'ADD.txt', guest) {
 			}
 		}
 
-		const html = `
-			<!DOCTYPE html>
-			<html>
-				<head>
-					<title>${FileName} 订阅编辑</title>
-					<meta charset="utf-8">
-					<meta name="viewport" content="width=device-width, initial-scale=1">
-					<style>
-						body {
-							margin: 0;
-							padding: 15px; /* 调整padding */
-							box-sizing: border-box;
-							font-size: 13px; /* 设置全局字体大小 */
-						}
-						.editor-container {
-							width: 100%;
-							max-width: 100%;
-							margin: 0 auto;
-						}
-						.editor {
-							width: 100%;
-							height: 300px; /* 调整高度 */
-							margin: 15px 0; /* 调整margin */
-							padding: 10px; /* 调整padding */
-							box-sizing: border-box;
-							border: 1px solid #ccc;
-							border-radius: 4px;
-							font-size: 13px;
-							line-height: 1.5;
-							overflow-y: auto;
-							resize: none;
-						}
-						.save-container {
-							margin-top: 8px; /* 调整margin */
-							display: flex;
-							align-items: center;
-							gap: 10px; /* 调整gap */
-						}
-						.save-btn, .back-btn {
-							padding: 6px 15px; /* 调整padding */
-							color: white;
-							border: none;
-							border-radius: 4px;
-							cursor: pointer;
-						}
-						.save-btn {
-							background: #4CAF50;
-						}
-						.save-btn:hover {
-							background: #45a049;
-						}
-						.back-btn {
-							background: #666;
-						}
-						.back-btn:hover {
-							background: #555;
-						}
-						.save-status {
-							color: #666;
-						}
-					</style>
-					<script src="https://cdn.jsdelivr.net/npm/@keeex/qrcodejs-kx@1.0.2/qrcode.min.js"></script>
-				</head>
-				<body>
-					################################################################<br>
-					Subscribe / sub 订阅地址, 点击链接自动 <strong>复制订阅链接</strong> 并 <strong>生成订阅二维码</strong> <br>
-					---------------------------------------------------------------<br>
-					自适应订阅地址:<br>
-					<a href="javascript:void(0)" onclick="copyToClipboard('https://${url.hostname}/${mytoken}?sub','qrcode_0')" style="color:blue;text-decoration:underline;cursor:pointer;">https://${url.hostname}/${mytoken}</a><br>
-					<div id="qrcode_0" style="margin: 10px 10px 10px 10px;"></div>
-					Base64订阅地址:<br>
-					<a href="javascript:void(0)" onclick="copyToClipboard('https://${url.hostname}/${mytoken}?b64','qrcode_1')" style="color:blue;text-decoration:underline;cursor:pointer;">https://${url.hostname}/${mytoken}?b64</a><br>
-					<div id="qrcode_1" style="margin: 10px 10px 10px 10px;"></div>
-					clash订阅地址:<br>
-					<a href="javascript:void(0)" onclick="copyToClipboard('https://${url.hostname}/${mytoken}?clash','qrcode_2')" style="color:blue;text-decoration:underline;cursor:pointer;">https://${url.hostname}/${mytoken}?clash</a><br>
-					<div id="qrcode_2" style="margin: 10px 10px 10px 10px;"></div>
-					singbox订阅地址:<br>
-					<a href="javascript:void(0)" onclick="copyToClipboard('https://${url.hostname}/${mytoken}?sb','qrcode_3')" style="color:blue;text-decoration:underline;cursor:pointer;">https://${url.hostname}/${mytoken}?sb</a><br>
-					<div id="qrcode_3" style="margin: 10px 10px 10px 10px;"></div>
-					surge订阅地址:<br>
-					<a href="javascript:void(0)" onclick="copyToClipboard('https://${url.hostname}/${mytoken}?surge','qrcode_4')" style="color:blue;text-decoration:underline;cursor:pointer;">https://${url.hostname}/${mytoken}?surge</a><br>
-					<div id="qrcode_4" style="margin: 10px 10px 10px 10px;"></div>
-					loon订阅地址:<br>
-					<a href="javascript:void(0)" onclick="copyToClipboard('https://${url.hostname}/${mytoken}?loon','qrcode_5')" style="color:blue;text-decoration:underline;cursor:pointer;">https://${url.hostname}/${mytoken}?loon</a><br>
-					<div id="qrcode_5" style="margin: 10px 10px 10px 10px;"></div>
-					&nbsp;&nbsp;<strong><a href="javascript:void(0);" id="noticeToggle" onclick="toggleNotice()">查看访客订阅∨</a></strong><br>
-					<div id="noticeContent" class="notice-content" style="display: none;">
-						---------------------------------------------------------------<br>
-						访客订阅只能使用订阅功能，无法查看配置页！<br>
-						GUEST（访客订阅TOKEN）: <strong>${guest}</strong><br>
-						---------------------------------------------------------------<br>
-						自适应订阅地址:<br>
-						<a href="javascript:void(0)" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guest}','guest_0')" style="color:blue;text-decoration:underline;cursor:pointer;">https://${url.hostname}/sub?token=${guest}</a><br>
-						<div id="guest_0" style="margin: 10px 10px 10px 10px;"></div>
-						Base64订阅地址:<br>
-						<a href="javascript:void(0)" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guest}&b64','guest_1')" style="color:blue;text-decoration:underline;cursor:pointer;">https://${url.hostname}/sub?token=${guest}&b64</a><br>
-						<div id="guest_1" style="margin: 10px 10px 10px 10px;"></div>
-						clash订阅地址:<br>
-						<a href="javascript:void(0)" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guest}&clash','guest_2')" style="color:blue;text-decoration:underline;cursor:pointer;">https://${url.hostname}/sub?token=${guest}&clash</a><br>
-						<div id="guest_2" style="margin: 10px 10px 10px 10px;"></div>
-						singbox订阅地址:<br>
-						<a href="javascript:void(0)" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guest}&sb','guest_3')" style="color:blue;text-decoration:underline;cursor:pointer;">https://${url.hostname}/sub?token=${guest}&sb</a><br>
-						<div id="guest_3" style="margin: 10px 10px 10px 10px;"></div>
-						surge订阅地址:<br>
-						<a href="javascript:void(0)" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guest}&surge','guest_4')" style="color:blue;text-decoration:underline;cursor:pointer;">https://${url.hostname}/sub?token=${guest}&surge</a><br>
-						<div id="guest_4" style="margin: 10px 10px 10px 10px;"></div>
-						loon订阅地址:<br>
-						<a href="javascript:void(0)" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guest}&loon','guest_5')" style="color:blue;text-decoration:underline;cursor:pointer;">https://${url.hostname}/sub?token=${guest}&loon</a><br>
-						<div id="guest_5" style="margin: 10px 10px 10px 10px;"></div>
-					</div>
-					---------------------------------------------------------------<br>
-					################################################################<br>
-					订阅转换配置<br>
-					---------------------------------------------------------------<br>
-					SUBAPI（订阅转换后端）: <strong>${subProtocol}://${subConverter}</strong><br>
-					SUBCONFIG（订阅转换配置文件）: <strong>${subConfig}</strong><br>
-					---------------------------------------------------------------<br>
-					################################################################<br>
-					${FileName} 汇聚订阅编辑: 
-					<div class="editor-container">
-						${hasKV ? `
-						<textarea class="editor" 
-							placeholder="${decodeURIComponent(atob('TElOSyVFNyVBNCVCQSVFNCVCRSU4QiVFRiVCQyU4OCVFNCVCOCU4MCVFOCVBMSU4QyVFNCVCOCU4MCVFNCVCOCVBQSVFOCU4QSU4MiVFNyU4MiVCOSVFOSU5MyVCRSVFNiU4RSVBNSVFNSU4RCVCMyVFNSU4RiVBRiVFRiVCQyU4OSVFRiVCQyU5QQp2bGVzcyUzQSUyRiUyRjI0NmFhNzk1LTA2MzctNGY0Yy04ZjY0LTJjOGZiMjRjMWJhZCU0MDEyNy4wLjAuMSUzQTEyMzQlM0ZlbmNyeXB0aW9uJTNEbm9uZSUyNnNlY3VyaXR5JTNEdGxzJTI2c25pJTNEVEcuQ01MaXVzc3NzLmxvc2V5b3VyaXAuY29tJTI2YWxsb3dJbnNlY3VyZSUzRDElMjZ0eXBlJTNEd3MlMjZob3N0JTNEVEcuQ01MaXVzc3NzLmxvc2V5b3VyaXAuY29tJTI2cGF0aCUzRCUyNTJGJTI1M0ZlZCUyNTNEMjU2MCUyM0NGbmF0CnRyb2phbiUzQSUyRiUyRmFhNmRkZDJmLWQxY2YtNGE1Mi1iYTFiLTI2NDBjNDFhNzg1NiU0MDIxOC4xOTAuMjMwLjIwNyUzQTQxMjg4JTNGc2VjdXJpdHklM0R0bHMlMjZzbmklM0RoazEyLmJpbGliaWxpLmNvbSUyNmFsbG93SW5zZWN1cmUlM0QxJTI2dHlwZSUzRHRjcCUyNmhlYWRlclR5cGUlM0Rub25lJTIzSEsKc3MlM0ElMkYlMkZZMmhoWTJoaE1qQXRhV1YwWmkxd2IyeDVNVE13TlRveVJYUlFjVzQyU0ZscVZVNWpTRzlvVEdaVmNFWlJkMjVtYWtORFVUVnRhREZ0U21SRlRVTkNkV04xVjFvNVVERjFaR3RTUzBodVZuaDFielUxYXpGTFdIb3lSbTgyYW5KbmRERTRWelkyYjNCMGVURmxOR0p0TVdwNlprTm1RbUklMjUzRCU0MDg0LjE5LjMxLjYzJTNBNTA4NDElMjNERQoKCiVFOCVBRSVBMiVFOSU5OCU4NSVFOSU5MyVCRSVFNiU4RSVBNSVFNyVBNCVCQSVFNCVCRSU4QiVFRiVCQyU4OCVFNCVCOCU4MCVFOCVBMSU4QyVFNCVCOCU4MCVFNiU5RCVBMSVFOCVBRSVBMiVFOSU5OCU4NSVFOSU5MyVCRSVFNiU4RSVBNSVFNSU4RCVCMyVFNSU4RiVBRiVFRiVCQyU4OSVFRiVCQyU5QQpodHRwcyUzQSUyRiUyRnN1Yi54Zi5mcmVlLmhyJTJGYXV0bw=='))}"
-							id="content">${content}</textarea>
-						<div class="save-container">
-							<button class="save-btn" onclick="saveContent(this)">保存</button>
-							<span class="save-status" id="saveStatus"></span>
+					const html = `
+				<!DOCTYPE html>
+				<html lang="zh-CN">
+					<head>
+						<title>${FileName} 订阅中心</title>
+						<meta charset="utf-8">
+						<meta name="viewport" content="width=device-width, initial-scale=1">
+						<style>
+
+							:root{
+								--bg:#eef2f7; --card:#ffffff; --text:#0f172a; --muted:#64748b;
+								--border:#e2e8f0; --soft:#eef2ff; --accent:#6366f1; --accent2:#0ea5e9;
+								--qr-bg:#ffffff;
+								--shadow:0 1px 3px rgba(15,23,42,.08),0 10px 30px rgba(15,23,42,.07);
+								--radius:16px;
+							}
+							@media (prefers-color-scheme: dark){
+								:root{
+									--bg:#0b1120; --card:#162032; --text:#e2e8f0; --muted:#94a3b8;
+									--border:#243049; --soft:#1e293b; --qr-bg:#ffffff;
+									--shadow:0 1px 3px rgba(0,0,0,.45),0 10px 30px rgba(0,0,0,.35);
+								}
+							}
+							*{box-sizing:border-box}
+							body{
+								margin:0; padding:0 16px 48px;
+								min-height:100vh;
+								font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+								color:var(--text);
+								background:linear-gradient(160deg,var(--bg) 0%,var(--soft) 100%);
+								line-height:1.6; font-size:14px;
+							}
+							.wrap{max-width:980px;margin:0 auto}
+							.hero{text-align:center;padding:44px 0 28px}
+							.hero-icon{
+								width:56px;height:56px;margin:0 auto 14px;border-radius:18px;
+								display:flex;align-items:center;justify-content:center;
+								font-size:28px;color:#fff;
+								background:linear-gradient(135deg,var(--accent),var(--accent2));
+								box-shadow:var(--shadow);
+							}
+							.hero h1{margin:0 0 8px;font-size:26px;letter-spacing:.5px}
+							.hero p{margin:0;color:var(--muted);font-size:14px}
+							.card{
+								background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+								box-shadow:var(--shadow);padding:22px;margin:18px 0;
+							}
+							.card-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+							.card-head h2{margin:0;font-size:17px}
+							.hint{color:var(--muted);font-size:12.5px}
+							.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+							.sub-card{
+								border:1px solid var(--border);border-radius:14px;padding:16px;background:var(--bg);
+								display:flex;flex-direction:column;gap:10px;transition:transform .15s ease,box-shadow .15s ease;
+							}
+							.sub-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+							.sub-top{display:flex;align-items:center;justify-content:space-between}
+							.badge{
+								font-size:12px;font-weight:600;color:var(--accent);
+								background:var(--soft);border:1px solid var(--border);
+								padding:3px 10px;border-radius:999px;
+							}
+							.copy-btn{
+								font:inherit;font-size:12.5px;color:var(--muted);cursor:pointer;
+								background:transparent;border:1px solid var(--border);border-radius:8px;padding:5px 12px;
+								transition:all .15s ease;
+							}
+							.copy-btn:hover{color:#fff;background:var(--accent);border-color:var(--accent)}
+							.sub-url{
+								display:block;cursor:pointer;text-decoration:none;color:var(--text);
+								font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;
+								word-break:break-all;line-height:1.5;
+							}
+							.qr{display:flex;justify-content:center;margin-top:4px}
+							.qr:empty{display:none}
+							.qr img,.qr canvas{background:var(--qr-bg);border-radius:12px;padding:10px;box-shadow:var(--shadow)}
+							.toggle{
+								margin-top:18px;background:none;border:none;cursor:pointer;font:inherit;
+								color:var(--accent);font-size:13.5px;padding:4px 0;
+							}
+							.toggle:hover{text-decoration:underline}
+							.notice{margin-top:14px;padding-top:16px;border-top:1px dashed var(--border)}
+							.notice .muted{margin:0 0 14px}
+							.muted{color:var(--muted)}
+							.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin:0}
+							.meta>div{border:1px solid var(--border);border-radius:12px;padding:14px;background:var(--bg)}
+							.meta dt{font-size:12px;color:var(--muted);margin-bottom:6px}
+							.meta dd{margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;word-break:break-all}
+							.editor{
+								width:100%;min-height:260px;resize:vertical;
+								border:1px solid var(--border);border-radius:12px;background:var(--bg);color:var(--text);
+								padding:14px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+								font-size:13px;line-height:1.6;outline:none;
+							}
+							.editor:focus{border-color:var(--accent)}
+							.save-row{display:flex;align-items:center;gap:14px;margin-top:14px}
+							.save-btn{
+								font:inherit;font-size:14px;color:#fff;cursor:pointer;border:none;border-radius:10px;
+								padding:10px 22px;background:linear-gradient(135deg,var(--accent),var(--accent2));
+								box-shadow:var(--shadow);transition:filter .15s ease;
+							}
+							.save-btn:hover{filter:brightness(1.08)}
+							.save-btn:disabled{opacity:.6;cursor:not-allowed}
+							.save-status{color:var(--muted);font-size:13px}
+							.foot{margin-top:26px;text-align:center;color:var(--muted);font-size:12.5px}
+							.foot .ua{margin-top:10px}
+							.toast{position:fixed;left:50%;top:28px;transform:translateX(-50%) translateY(-12px);background:#0f172a;color:#fff;padding:10px 18px;border-radius:10px;font-size:13.5px;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:all .25s ease;z-index:99}
+							.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+							@media (prefers-color-scheme: dark){.toast{background:#e2e8f0;color:#0f172a}}
+
+							@media (max-width:600px){
+								.hero{padding:30px 0 18px}
+								.card{padding:16px}
+								.grid{grid-template-columns:1fr}
+							}
+
+						</style>
+						<script src="https://cdn.jsdelivr.net/npm/@keeex/qrcodejs-kx@1.0.2/qrcode.min.js"></script>
+					</head>
+					<body>
+						<main class="wrap">
+							<header class="hero">
+								<div class="hero-icon">⌁</div>
+								<h1>${FileName}</h1>
+								<p>点击订阅地址即可复制链接并生成二维码，一条链接适配多种客户端。</p>
+							</header>
+
+							<section class="card">
+								<div class="card-head"><h2>订阅地址</h2><span class="hint">点击卡片链接复制并生成二维码</span></div>
+								<div class="grid">
+						<div class="sub-card">
+							<div class="sub-top">
+								<span class="badge">Auto</span>
+								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/${mytoken}?sub','qrcode_0')">复制</button>
+							</div>
+							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/${mytoken}?sub','qrcode_0')" title="https://${url.hostname}/${mytoken}">https://${url.hostname}/${mytoken}</a>
+							<div id="qrcode_0" class="qr"></div>
 						</div>
-						` : '<p>请绑定 <strong>变量名称</strong> 为 <strong>KV</strong> 的KV命名空间</p>'}
-					</div>
-					<br>
-					################################################################<br>
-					${decodeURIComponent(atob('dGVsZWdyYW0lMjAlRTQlQkElQTQlRTYlQjUlODElRTclQkUlQTQlMjAlRTYlOEElODAlRTYlOUMlQUYlRTUlQTQlQTclRTQlQkQlQUMlN0UlRTUlOUMlQTglRTclQkElQkYlRTUlOEYlOTElRTclODklOEMhJTNDYnIlM0UKJTNDYSUyMGhyZWYlM0QlMjdodHRwcyUzQSUyRiUyRnQubWUlMkZDTUxpdXNzc3MlMjclM0VodHRwcyUzQSUyRiUyRnQubWUlMkZDTUxpdXNzc3MlM0MlMkZhJTNFJTNDYnIlM0UKLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tJTNDYnIlM0UKZ2l0aHViJTIwJUU5JUExJUI5JUU3JTlCJUFFJUU1JTlDJUIwJUU1JTlEJTgwJTIwU3RhciFTdGFyIVN0YXIhISElM0NiciUzRQolM0NhJTIwaHJlZiUzRCUyN2h0dHBzJTNBJTJGJTJGZ2l0aHViLmNvbSUyRmNtbGl1JTJGQ0YtV29ya2Vycy1TVUIlMjclM0VodHRwcyUzQSUyRiUyRmdpdGh1Yi5jb20lMkZjbWxpdSUyRkNGLVdvcmtlcnMtU1VCJTNDJTJGYSUzRSUzQ2JyJTNFCi0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLSUzQ2JyJTNFCiUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMw=='))}
-					<br><br>UA: <strong>${request.headers.get('User-Agent')}</strong>
-					<script>
-					function copyToClipboard(text, qrcode) {
+						<div class="sub-card">
+							<div class="sub-top">
+								<span class="badge">b64</span>
+								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/${mytoken}?b64','qrcode_1')">复制</button>
+							</div>
+							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/${mytoken}?b64','qrcode_1')" title="https://${url.hostname}/${mytoken}?b64">https://${url.hostname}/${mytoken}?b64</a>
+							<div id="qrcode_1" class="qr"></div>
+						</div>
+						<div class="sub-card">
+							<div class="sub-top">
+								<span class="badge">clash</span>
+								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/${mytoken}?clash','qrcode_2')">复制</button>
+							</div>
+							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/${mytoken}?clash','qrcode_2')" title="https://${url.hostname}/${mytoken}?clash">https://${url.hostname}/${mytoken}?clash</a>
+							<div id="qrcode_2" class="qr"></div>
+						</div>
+						<div class="sub-card">
+							<div class="sub-top">
+								<span class="badge">sb</span>
+								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/${mytoken}?sb','qrcode_3')">复制</button>
+							</div>
+							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/${mytoken}?sb','qrcode_3')" title="https://${url.hostname}/${mytoken}?sb">https://${url.hostname}/${mytoken}?sb</a>
+							<div id="qrcode_3" class="qr"></div>
+						</div>
+						<div class="sub-card">
+							<div class="sub-top">
+								<span class="badge">surge</span>
+								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/${mytoken}?surge','qrcode_4')">复制</button>
+							</div>
+							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/${mytoken}?surge','qrcode_4')" title="https://${url.hostname}/${mytoken}?surge">https://${url.hostname}/${mytoken}?surge</a>
+							<div id="qrcode_4" class="qr"></div>
+						</div>
+						<div class="sub-card">
+							<div class="sub-top">
+								<span class="badge">loon</span>
+								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/${mytoken}?loon','qrcode_5')">复制</button>
+							</div>
+							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/${mytoken}?loon','qrcode_5')" title="https://${url.hostname}/${mytoken}?loon">https://${url.hostname}/${mytoken}?loon</a>
+							<div id="qrcode_5" class="qr"></div>
+						</div>
+								</div>
+								<button class="toggle" id="noticeToggle" onclick="toggleNotice()">查看访客订阅 ∨</button>
+								<div id="noticeContent" class="notice" style="display: none;">
+									<p class="muted">访客订阅只能使用订阅功能，无法查看配置页。<br>GUEST（访客 TOKEN）：<strong>${guest}</strong></p>
+									<div class="grid">
+						<div class="sub-card">
+							<div class="sub-top">
+								<span class="badge">Auto</span>
+								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guest}','guest_0')">复制</button>
+							</div>
+							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guest}','guest_0')" title="https://${url.hostname}/sub?token=${guest}">https://${url.hostname}/sub?token=${guest}</a>
+							<div id="guest_0" class="qr"></div>
+						</div>
+						<div class="sub-card">
+							<div class="sub-top">
+								<span class="badge">b64</span>
+								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guest}&b64','guest_1')">复制</button>
+							</div>
+							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guest}&b64','guest_1')" title="https://${url.hostname}/sub?token=${guest}&b64">https://${url.hostname}/sub?token=${guest}&b64</a>
+							<div id="guest_1" class="qr"></div>
+						</div>
+						<div class="sub-card">
+							<div class="sub-top">
+								<span class="badge">clash</span>
+								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guest}&clash','guest_2')">复制</button>
+							</div>
+							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guest}&clash','guest_2')" title="https://${url.hostname}/sub?token=${guest}&clash">https://${url.hostname}/sub?token=${guest}&clash</a>
+							<div id="guest_2" class="qr"></div>
+						</div>
+						<div class="sub-card">
+							<div class="sub-top">
+								<span class="badge">sb</span>
+								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guest}&sb','guest_3')">复制</button>
+							</div>
+							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guest}&sb','guest_3')" title="https://${url.hostname}/sub?token=${guest}&sb">https://${url.hostname}/sub?token=${guest}&sb</a>
+							<div id="guest_3" class="qr"></div>
+						</div>
+						<div class="sub-card">
+							<div class="sub-top">
+								<span class="badge">surge</span>
+								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guest}&surge','guest_4')">复制</button>
+							</div>
+							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guest}&surge','guest_4')" title="https://${url.hostname}/sub?token=${guest}&surge">https://${url.hostname}/sub?token=${guest}&surge</a>
+							<div id="guest_4" class="qr"></div>
+						</div>
+						<div class="sub-card">
+							<div class="sub-top">
+								<span class="badge">loon</span>
+								<button class="copy-btn" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guest}&loon','guest_5')">复制</button>
+							</div>
+							<a class="sub-url" onclick="copyToClipboard('https://${url.hostname}/sub?token=${guest}&loon','guest_5')" title="https://${url.hostname}/sub?token=${guest}&loon">https://${url.hostname}/sub?token=${guest}&loon</a>
+							<div id="guest_5" class="qr"></div>
+						</div>
+									</div>
+								</div>
+							</section>
+
+							<section class="card">
+								<div class="card-head"><h2>订阅转换配置</h2></div>
+								<dl class="meta">
+									<div><dt>SUBAPI（转换后端）</dt><dd>${subProtocol}://${subConverter}</dd></div>
+									<div><dt>SUBCONFIG（配置文件）</dt><dd>${subConfig}</dd></div>
+								</dl>
+							</section>
+
+							<section class="card">
+								<div class="card-head"><h2>${FileName} 汇聚订阅编辑</h2></div>
+								${hasKV ? `
+								<textarea class="editor" placeholder="${decodeURIComponent(atob('TElOSyVFNyVBNCVCQSVFNCVCRSU4QiVFRiVCQyU4OCVFNCVCOCU4MCVFOCVBMSU4QyVFNCVCOCU4MCVFNCVCOCVBQSVFOCU4QSU4MiVFNyU4MiVCOSVFOSU5MyVCRSVFNiU4RSVBNSVFNSU4RCVCMyVFNSU4RiVBRiVFRiVCQyU4OSVFRiVCQyU5QQp2bGVzcyUzQSUyRiUyRjI0NmFhNzk1LTA2MzctNGY0Yy04ZjY0LTJjOGZiMjRjMWJhZCU0MDEyNy4wLjAuMSUzQTEyMzQlM0ZlbmNyeXB0aW9uJTNEbm9uZSUyNnNlY3VyaXR5JTNEdGxzJTI2c25pJTNEVEcuQ01MaXVzc3NzLmxvc2V5b3VyaXAuY29tJTI2YWxsb3dJbnNlY3VyZSUzRDElMjZ0eXBlJTNEd3MlMjZob3N0JTNEVEcuQ01MaXVzc3NzLmxvc2V5b3VyaXAuY29tJTI2cGF0aCUzRCUyNTJGJTI1M0ZlZCUyNTNEMjU2MCUyM0NGbmF0CnRyb2phbiUzQSUyRiUyRmFhNmRkZDJmLWQxY2YtNGE1Mi1iYTFiLTI2NDBjNDFhNzg1NiU0MDIxOC4xOTAuMjMwLjIwNyUzQTQxMjg4JTNGc2VjdXJpdHklM0R0bHMlMjZzbmklM0RoazEyLmJpbGliaWxpLmNvbSUyNmFsbG93SW5zZWN1cmUlM0QxJTI2dHlwZSUzRHRjcCUyNmhlYWRlclR5cGUlM0Rub25lJTIzSEsKc3MlM0ElMkYlMkZZMmhoWTJoaE1qQXRhV1YwWmkxd2IyeDVNVE13TlRveVJYUlFjVzQyU0ZscVZVNWpTRzlvVEdaVmNFWlJkMjVtYWtORFVUVnRhREZ0U21SRlRVTkNkV04xVjFvNVVERjFaR3RTUzBodVZuaDFielUxYXpGTFdIb3lSbTgyYW5KbmRERTRWelkyYjNCMGVURmxOR0p0TVdwNlprTm1RbUklMjUzRCU0MDg0LjE5LjMxLjYzJTNBNTA4NDElMjNERQoKCiVFOCVBRSVBMiVFOSU5OCU4NSVFOSU5MyVCRSVFNiU4RSVBNSVFNyVBNCVCQSVFNCVCRSU4QiVFRiVCQyU4OCVFNCVCOCU4MCVFOCVBMSU4QyVFNCVCOCU4MCVFNiU5RCVBMSVFOCVBRSVBMiVFOSU5OCU4NSVFOSU5MyVCRSVFNiU4RSVBNSVFNSU4RCVCMyVFNSU4RiVBRiVFRiVCQyU4OSVFRiVCQyU5QQpodHRwcyUzQSUyRiUyRnN1Yi54Zi5mcmVlLmhyJTJGYXV0bw=='))}" id="content">${content}</textarea>
+								<div class="save-row">
+									<button class="save-btn" onclick="saveContent(this)">保存</button>
+									<span class="save-status" id="saveStatus"></span>
+								</div>
+								` : '<p class="muted">请绑定 <strong>变量名称</strong> 为 <strong>KV</strong> 的 KV 命名空间</p>'}
+							</section>
+
+							<footer class="foot">
+								${decodeURIComponent(atob('dGVsZWdyYW0lMjAlRTQlQkElQTQlRTYlQjUlODElRTclQkUlQTQlMjAlRTYlOEElODAlRTYlOUMlQUYlRTUlQTQlQTclRTQlQkQlQUMlN0UlRTUlOUMlQTglRTclQkElQkYlRTUlOEYlOTElRTclODklOEMhJTNDYnIlM0UKJTNDYSUyMGhyZWYlM0QlMjdodHRwcyUzQSUyRiUyRnQubWUlMkZDTUxpdXNzc3MlMjclM0VodHRwcyUzQSUyRiUyRnQubWUlMkZDTUxpdXNzc3MlM0MlMkZhJTNFJTNDYnIlM0UKLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tJTNDYnIlM0UKZ2l0aHViJTIwJUU5JUExJUI5JUU3JTlCJUFFJUU1JTlDJUIwJUU1JTlEJTgwJTIwU3RhciFTdGFyIVN0YXIhISElM0NiciUzRQolM0NhJTIwaHJlZiUzRCUyN2h0dHBzJTNBJTJGJTJGZ2l0aHViLmNvbSUyRmNtbGl1JTJGQ0YtV29ya2Vycy1TVUIlMjclM0VodHRwcyUzQSUyRiUyRmdpdGh1Yi5jb20lMkZjbWxpdSUyRkNGLVdvcmtlcnMtU1VCJTNDJTJGYSUzRSUzQ2JyJTNFCi0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLSUzQ2JyJTNFCiUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMw=='))}
+								<div class="ua">UA: <strong>${request.headers.get('User-Agent')}</strong></div>
+							</footer>
+						</main>
+						<script>
+function showToast(msg){let t=document.getElementById('toast');if(!t){ t=document.createElement('div'); t.id='toast'; document.body.appendChild(t); }t.textContent=msg; t.classList.add('show');clearTimeout(t._tm); t._tm=setTimeout(()=>t.classList.remove('show'),1500);}
+						function copyToClipboard(text, qrcode) {
 						navigator.clipboard.writeText(text).then(() => {
-							alert('已复制到剪贴板');
+							showToast('已复制到剪贴板');
 						}).catch(err => {
 							console.error('复制失败:', err);
 						});
@@ -810,10 +936,10 @@ async function KV(request, env, txt = 'ADD.txt', guest) {
 					document.addEventListener('DOMContentLoaded', () => {
 						document.getElementById('noticeContent').style.display = 'none';
 					});
-					</script>
-				</body>
-			</html>
-		`;
+						</script>
+					</body>
+				</html>
+			`;
 
 		return new Response(html, {
 			headers: { "Content-Type": "text/html;charset=utf-8" }
