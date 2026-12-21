@@ -136,21 +136,20 @@
 
 ---
 
-## 🧩 手动多格式订阅模式（本改良版新增）
+## 🧩 多格式订阅模式
 
-本版本新增独立的手动格式管理：不再要求先输入一个订阅，再把它交给 `SUBAPI` 在线转换。绑定 `KV` 后，打开你的管理入口（例如 `https://你的域名/auto`），即可分别填写并保存以下内容：
+绑定 `KV` 后，打开管理入口（例如 `https://你的域名/auto`），即可分别填写并保存以下格式：
 
-| 类型 | 填写内容 | 订阅参数 |
+| 类型 | 填写内容 | 订阅链接示例 |
 |---|---|---|
-| Base64 | 已生成的 Base64 订阅正文 / 通用节点正文 | `?b64` |
-| Clash / Mihomo | 完整 YAML 配置 | `?clash` |
-| sing-box | 完整 JSON 配置 | `?sb` |
-| Surge | 完整 Surge 配置 | `?surge` |
-| Quantumult X | 完整配置内容 | `?quanx` |
-| Loon | 完整配置内容 | `?loon` |
+| Base64 | 已生成的 Base64 订阅正文 / 通用节点正文 | `/Lues.txt?token=Lues&b64` |
+| Clash / Mihomo | 完整 YAML 配置 | `/Lues.yaml?token=Lues&clash` |
+| sing-box | 完整 JSON 配置 | `/Lues.json?token=Lues&sb` |
+| Surge | 完整 Surge 配置 | `/Lues.conf?token=Lues&surge` |
+| Loon | 完整配置内容 | `/Lues.conf?token=Lues&loon` |
 
-每种格式分别保存到 KV 的 `FORMATS.json`，彼此独立。访问对应参数的链接时，Worker 直接返回该格式的原始文本，不会调用在线订阅转换后端。某种格式留空时，该格式链接会返回 404 提示，不会悄悄回退到自动转换。
+五种格式分别保存到 KV 的 `FORMATS.json`，访问对应链接时按格式返回原始正文。文件名为订阅名加对应扩展名；留空时返回 404。
 
-**部署要求：** 需要绑定变量名为 `KV` 的 Cloudflare KV 命名空间。原有 `TOKEN` / `GUEST` 入口变量仍然有效；本模式不需要配置 `SUBAPI` 或 `SUBCONFIG`。如果 `FORMATS.json` 尚未保存，旧版自动聚合逻辑仍可作为兼容回退使用。
+**部署要求：** 需要绑定变量名为 `KV` 的 Cloudflare KV 命名空间。原有 `TOKEN` / `GUEST` 入口变量仍然有效。
 
-**注意：** 每个输入框应粘贴目标客户端已经生成的对应格式内容。本模式是“手动分别提供格式”，不是把同一份内容自动转换成其他格式。请勿把带有账号密码的订阅内容公开分享。
+**注意：** 每个输入框应粘贴目标客户端已经生成的对应格式内容。请勿把带有账号密码的订阅内容公开分享。
