@@ -70,8 +70,31 @@ export default {
 				await 迁移地址列表(env, 'LINK.txt');
 				if (userAgent.includes('mozilla') && !url.search) {
 					await sendMessage(`#编辑订阅 ${FileName}`, request.headers.get('CF-Connecting-IP'), `UA: ${userAgentHeader}</tg-spoiler>\n域名: ${url.hostname}\n<tg-spoiler>入口: ${url.pathname + url.search}</tg-spoiler>`);
-					return await KV(request, env, 'LINK.txt', 访客订阅);
+					return await manualFormatsKV(request, env, 访客订阅, url);
 				} else {
+					const manualConfig = await env.KV.get('FORMATS.json');
+					if (manualConfig) {
+						try {
+							const formats = JSON.parse(manualConfig);
+							let format = url.searchParams.has('b64') || url.searchParams.has('base64') ? 'base64' :
+								url.searchParams.has('clash') ? 'clash' :
+								(url.searchParams.has('sb') || url.searchParams.has('singbox')) ? 'singbox' :
+								url.searchParams.has('surge') ? 'surge' :
+								url.searchParams.has('quanx') ? 'quanx' : url.searchParams.has('loon') ? 'loon' : '';
+							if (!format && !(userAgent.includes('null') || userAgent.includes('mozilla'))) {
+								if (userAgent.includes('sing-box') || userAgent.includes('singbox')) format = 'singbox';
+								else if (userAgent.includes('surge')) format = 'surge';
+								else if (userAgent.includes('quantumult')) format = 'quanx';
+								else if (userAgent.includes('loon')) format = 'loon';
+								else if (userAgent.includes('clash') || userAgent.includes('meta') || userAgent.includes('mihomo')) format = 'clash';
+							}
+							if (!format) format = 'base64';
+							if (typeof formats[format] === 'string' && formats[format].trim()) {
+								return new Response(formats[format], { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store, no-cache, must-revalidate', 'profile-update-interval': String(SUBUpdateTime), 'profile-web-page-url': request.url.split('?')[0] } });
+							}
+							return new Response('该订阅格式尚未配置，请打开管理面板填写后保存。', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+						} catch (e) { console.log('读取手动订阅配置失败:', e); }
+					}
 					MainData = await env.KV.get('LINK.txt') || MainData;
 				}
 			} else {
@@ -113,7 +136,6 @@ export default {
 			let req_data = MainData;
 
 			let 追加UA = 'v2rayn';
-			if (url.searchParams.has('sub')) 订阅格式 = 'auto';
 			if (url.searchParams.has('b64') || url.searchParams.has('base64')) 订阅格式 = 'base64';
 			else if (url.searchParams.has('clash')) 追加UA = 'clash';
 			else if (url.searchParams.has('singbox')) 追加UA = 'singbox';
@@ -190,16 +212,6 @@ export default {
 				"Pragma": "no-cache",
 				//"Subscription-Userinfo": `upload=${UD}; download=${UD}; total=${total}; expire=${expire}`,
 			};
-
-			// 各类型自定义配置：保存过内容就原样返回，留空才走下方自动转换
-			if (env.KV) {
-				const fmtKeyMap = { base64: 'b64', singbox: 'sb', clash: 'clash', surge: 'surge', quanx: 'quanx', loon: 'loon', mixed: 'auto' };
-				const fmtKey = fmtKeyMap[订阅格式] || 'auto';
-				const customContent = (await env.KV.get('LINK.' + fmtKey)) || '';
-				if (customContent.trim()) {
-					return new Response(customContent, { headers: responseHeaders });
-				}
-			}
 
 			if (订阅格式 == 'base64' || token == fakeToken) {
 				return new Response(base64Data, { headers: responseHeaders });
@@ -499,6 +511,36 @@ function escapeHTML(value) {
 	return String(value ?? '').replace(/[&<>\"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#39;' }[char]));
 }
 
+async function manualFormatsKV(request, env, guest, url) {
+	const keys = ['base64', 'clash', 'singbox', 'surge', 'quanx', 'loon'];
+	if (request.method === 'POST') {
+		try {
+			const body = await request.json();
+			const clean = {};
+			for (const key of keys) clean[key] = typeof body[key] === 'string' ? body[key].trim() : '';
+			await env.KV.put('FORMATS.json', JSON.stringify(clean));
+			return new Response(JSON.stringify({ ok: true, message: '订阅配置已保存' }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+		} catch (error) {
+			return new Response(JSON.stringify({ ok: false, message: '保存失败：' + error.message }), { status: 400, headers: { 'content-type': 'application/json; charset=utf-8' } });
+		}
+	}
+	let data = {};
+	try { data = JSON.parse(await env.KV.get('FORMATS.json') || '{}'); } catch {}
+	const labels = { base64: 'Base64 / 通用节点', clash: 'Clash / Mihomo', singbox: ' sing-box', surge: 'Surge', quanx: 'Quantumult X', loon: 'Loon' };
+	const desc = { base64: '填写已经整理好的 Base64 订阅内容或通用节点链接。', clash: '填写完整 Clash / Mihomo YAML 配置。', singbox: '填写完整 sing-box JSON 配置。', surge: '填写 Surge 配置内容。', quanx: '填写 Quantumult X 配置内容。', loon: '填写 Loon 配置内容。' };
+	const esc = value => escapeHTML(value || '');
+	const fields = keys.map((key, i) => `<section class="format-card"><div class="format-head"><div><span class="format-index">0${i+1}</span><h2>${labels[key]}</h2><p>${desc[key]}</p></div><span class="format-state" id="state-${key}">${data[key] ? '已填写' : '未填写'}</span></div><textarea spellcheck="false" autocapitalize="off" autocomplete="off" class="editor" id="f-${key}" placeholder="在这里粘贴 ${labels[key]} 订阅内容">${esc(data[key])}</textarea><div class="field-foot"><span>独立保存 · 不会调用在线订阅转换后端</span><span id="count-${key}">${(data[key] || '').length} 字符</span></div></section>`).join('');
+	const origin = url.origin;
+	const urls = [{k:'base64',q:'b64'},{k:'clash',q:'clash'},{k:'singbox',q:'sb'},{k:'surge',q:'surge'},{k:'quanx',q:'quanx'},{k:'loon',q:'loon'}];
+	const links = urls.map(x => `<div class="link-row"><div><b>${labels[x.k]}</b><small>${origin}/?token=${encodeURIComponent(mytoken)}&${x.q}</small></div><button onclick="copyLink('${origin}/?token=${encodeURIComponent(mytoken)}&${x.q}')">复制链接</button></div>`).join('');
+	const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>${esc(FileName)} · 订阅控制台</title><style>
+:root{color-scheme:light dark;--bg:#f4f6fb;--panel:#fff;--text:#182033;--muted:#788197;--line:#e7eaf1;--accent:#635bff;--soft:#f0efff;--green:#15966a;--shadow:0 16px 48px rgba(32,42,75,.07)}@media(prefers-color-scheme:dark){:root{--bg:#0c1020;--panel:#151b2d;--text:#eef1ff;--muted:#9aa4bd;--line:#293149;--soft:#252342;--shadow:0 16px 48px rgba(0,0,0,.2)}}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif}.shell{max-width:1080px;margin:auto;padding:38px 22px 70px}.top{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:32px}.brand{display:flex;align-items:center;gap:13px}.logo{width:46px;height:46px;border-radius:15px;background:linear-gradient(135deg,#766bff,#4a9bff);display:grid;place-items:center;color:white;font-size:23px;box-shadow:0 8px 22px #635bff35}.eyebrow{font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:var(--muted);font-weight:700}.brand h1{font-size:19px;margin:1px 0 0;letter-spacing:-.4px}.pill{border:1px solid var(--line);border-radius:999px;padding:7px 12px;color:var(--muted);font-size:12px}.hero{padding:28px 30px;border:1px solid var(--line);border-radius:24px;background:linear-gradient(120deg,var(--panel),var(--soft));box-shadow:var(--shadow);margin-bottom:24px}.hero h2{font-size:25px;letter-spacing:-.8px;margin:0 0 7px}.hero p{color:var(--muted);margin:0;max-width:680px}.section-title{display:flex;justify-content:space-between;align-items:end;margin:30px 2px 14px}.section-title h2{font-size:16px;margin:0}.section-title p{color:var(--muted);font-size:12px;margin:3px 0 0}.formats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.format-card,.links{background:var(--panel);border:1px solid var(--line);border-radius:19px;padding:19px;box-shadow:var(--shadow);min-width:0}.format-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:13px}.format-head h2{display:inline;font-size:15px;margin:0}.format-index{font-size:10px;color:var(--accent);font-weight:800;margin-right:8px;letter-spacing:1px}.format-head p{font-size:12px;color:var(--muted);margin:4px 0 0}.format-state{font-size:11px;color:var(--green);background:color-mix(in srgb,var(--green) 10%,transparent);border-radius:99px;padding:4px 9px;white-space:nowrap}.editor{width:100%;min-height:180px;resize:vertical;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);padding:13px;font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;outline:none;transition:border .2s}.editor:focus{border-color:var(--accent);box-shadow:0 0 0 3px #635bff18}.field-foot{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:11px;margin-top:8px}.actions{position:sticky;bottom:16px;display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-top:22px;padding:12px 14px;border:1px solid var(--line);border-radius:16px;background:color-mix(in srgb,var(--panel) 90%,transparent);backdrop-filter:blur(16px);box-shadow:var(--shadow)}.status{color:var(--muted);font-size:12px;margin-right:auto}button{border:0;border-radius:11px;padding:10px 17px;font-weight:650;cursor:pointer;background:var(--accent);color:white;transition:transform .15s,opacity .15s}button:hover{transform:translateY(-1px)}button:disabled{opacity:.55;cursor:wait}.secondary{background:var(--soft);color:var(--text);border:1px solid var(--line)}.link-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}.link-row:last-child{border:0}.link-row b{display:block;font-size:13px}.link-row small{display:block;color:var(--muted);font:11px ui-monospace,monospace;overflow-wrap:anywhere;margin-top:3px}.link-row button{padding:7px 12px;font-size:11px;flex-shrink:0}.notice{margin-top:18px;color:var(--muted);font-size:12px}.toast{position:fixed;bottom:28px;left:50%;transform:translate(-50%,20px);opacity:0;background:#20263a;color:#fff;padding:10px 16px;border-radius:12px;transition:.2s;pointer-events:none}.toast.show{opacity:1;transform:translate(-50%,0)}@media(max-width:720px){.shell{padding:22px 14px 55px}.formats{grid-template-columns:1fr}.hero{padding:23px 20px}.hero h2{font-size:21px}.top{align-items:flex-start}.pill{font-size:10px}.editor{min-height:160px}.actions{bottom:8px}.link-row small{max-width:230px}}
+</style></head><body><main class="shell"><header class="top"><div class="brand"><div class="logo">⌁</div><div><div class="eyebrow">WORKERS SUBSCRIPTION HUB</div><h1>${esc(FileName)} <span style="color:var(--muted);font-weight:400">/ 控制台</span></h1></div></div><span class="pill">● KV 已连接 · 手动模式</span></header><section class="hero"><div class="eyebrow">YOUR SUBSCRIPTIONS, YOUR RULES</div><h2>分别管理每一种订阅格式</h2><p>不再依赖在线转换后端。将各客户端已经生成好的订阅内容分别粘贴到对应编辑框，保存后即可通过专属链接获取。</p></section><div class="section-title"><div><h2>订阅内容</h2><p>每种格式独立填写、独立保存，留空代表该格式暂不可用。</p></div><span class="pill">6 种格式</span></div><div class="formats">${fields}</div><div class="actions"><span class="status" id="saveStatus">修改会在点击保存后写入 Cloudflare KV</span><button class="secondary" onclick="clearAll()">清空全部</button><button id="saveBtn" onclick="saveAll()">保存所有配置 ↗</button></div><div class="section-title"><div><h2>专属订阅链接</h2><p>复制对应链接，添加到相应客户端。</p></div></div><section class="links">${links}</section><p class="notice">提示：此模式返回你手动填写的原始内容，不会自动转换格式；请确保粘贴的内容与客户端格式匹配。访客订阅入口仍使用原有 GUEST TOKEN 机制。</p></main><div class="toast" id="toast"></div><script>
+const keys=${JSON.stringify(keys)};function toast(t){let e=document.getElementById('toast');e.textContent=t;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),1800)}keys.forEach(k=>{let e=document.getElementById('f-'+k);e.addEventListener('input',()=>{document.getElementById('count-'+k).textContent=e.value.length+' 字符';document.getElementById('state-'+k).textContent=e.value.trim()?'待保存':'未填写'})});async function saveAll(){let b=document.getElementById('saveBtn'),s=document.getElementById('saveStatus');b.disabled=true;b.textContent='正在保存…';try{let data={};keys.forEach(k=>data[k]=document.getElementById('f-'+k).value);let r=await fetch(location.href,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data),cache:'no-store'});let j=await r.json();if(!r.ok||!j.ok)throw Error(j.message||'保存失败');s.textContent='已保存 · '+new Date().toLocaleString();keys.forEach(k=>document.getElementById('state-'+k).textContent=data[k].trim()?'已填写':'未填写');toast('配置已安全保存到 KV')}catch(e){s.textContent=e.message;toast(e.message)}finally{b.disabled=false;b.textContent='保存所有配置 ↗'}}function clearAll(){if(!confirm('确定清空全部格式的订阅内容吗？'))return;keys.forEach(k=>{document.getElementById('f-'+k).value='';document.getElementById('count-'+k).textContent='0 字符';document.getElementById('state-'+k).textContent='未填写'});toast('内容已清空，请点击保存生效')}async function copyLink(t){try{await navigator.clipboard.writeText(t);toast('订阅链接已复制')}catch(e){prompt('复制订阅链接',t)}}
+</script></body></html>`;
+	return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store, no-cache, must-revalidate', 'x-content-type-options': 'nosniff' } });
+}
+
 async function KV(request, env, txt = 'ADD.txt', guest) {
 	const url = new URL(request.url);
 	try {
@@ -506,21 +548,8 @@ async function KV(request, env, txt = 'ADD.txt', guest) {
 		if (request.method === "POST") {
 			if (!env.KV) return new Response("未绑定KV空间", { status: 400 });
 			try {
-				const raw = await request.text();
-				let saveKey = txt; // 默认存聚合源 LINK.txt
-				let content = raw;
-				const trimmed = (raw || '').trim();
-				if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
-					try {
-						const obj = JSON.parse(trimmed);
-						if (obj && typeof obj.key === 'string') {
-							const safeKey = obj.key.replace(/[^a-z0-9]/gi, '');
-							if (safeKey) saveKey = 'LINK.' + safeKey;
-							content = obj.content ?? '';
-						}
-					} catch (e) { content = raw; }
-				}
-				await env.KV.put(saveKey, content);
+				const content = await request.text();
+				await env.KV.put(txt, content);
 				return new Response("保存成功");
 			} catch (error) {
 				console.error('保存KV时发生错误:', error);
@@ -539,12 +568,6 @@ async function KV(request, env, txt = 'ADD.txt', guest) {
 				console.error('读取KV时发生错误:', error);
 				content = '读取数据时发生错误: ' + error.message;
 			}
-		}
-
-		const fmtKeys = ['auto', 'b64', 'clash', 'sb', 'surge', 'loon'];
-		const customMap = {};
-		for (const fk of fmtKeys) {
-			try { customMap[fk] = (await env.KV.get('LINK.' + fk)) || ''; } catch (e) { customMap[fk] = ''; }
 		}
 
 					const safeFileName = escapeHTML(FileName);
@@ -604,10 +627,10 @@ async function KV(request, env, txt = 'ADD.txt', guest) {
 							.card-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}
 							.card-head h2{margin:0;font-size:17px}
 							.hint{color:var(--muted);font-size:12.5px}
-							.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;align-items:start}
+							.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
 							.sub-card{
-								border:1px solid var(--border);border-radius:14px;padding:14px;background:var(--bg);
-								display:flex;flex-direction:column;gap:10px;align-self:start;transition:transform .15s ease,box-shadow .15s ease;
+								border:1px solid var(--border);border-radius:14px;padding:16px;background:var(--bg);
+								display:flex;flex-direction:column;gap:10px;transition:transform .15s ease,box-shadow .15s ease;
 							}
 							.sub-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
 							.sub-top{display:flex;align-items:center;justify-content:space-between}
@@ -629,7 +652,7 @@ async function KV(request, env, txt = 'ADD.txt', guest) {
 							}
 							.qr{display:flex;justify-content:center;margin-top:4px}
 							.qr:empty{display:none}
-							.qr img,.qr canvas{width:184px;height:184px;max-width:100%;background:var(--qr-bg);border-radius:12px;padding:8px;box-shadow:var(--shadow)}
+							.qr img,.qr canvas{background:var(--qr-bg);border-radius:12px;padding:10px;box-shadow:var(--shadow)}
 							.toggle{
 								margin-top:18px;background:none;border:none;cursor:pointer;font:inherit;
 								color:var(--accent);font-size:13.5px;padding:4px 0;
@@ -642,9 +665,6 @@ async function KV(request, env, txt = 'ADD.txt', guest) {
 							.meta>div{border:1px solid var(--border);border-radius:12px;padding:14px;background:var(--bg)}
 							.meta dt{font-size:12px;color:var(--muted);margin-bottom:6px}
 							.meta dd{margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;word-break:break-all}
-							.fmt-list{display:grid;gap:16px}
-							.fmt-box{border:1px solid var(--border);border-radius:14px;padding:14px;background:var(--bg);display:flex;flex-direction:column;gap:10px}
-							.fmt-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 							.editor{
 								width:100%;min-height:260px;resize:vertical;
 								border:1px solid var(--border);border-radius:12px;background:var(--bg);color:var(--text);
@@ -667,13 +687,10 @@ async function KV(request, env, txt = 'ADD.txt', guest) {
 							.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 							@media (prefers-color-scheme: dark){.toast{background:#e2e8f0;color:#0f172a}}
 
-							@media (max-width:900px){
-								.grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
-							}
 							@media (max-width:600px){
 								.hero{padding:30px 0 18px}
 								.card{padding:16px}
-								.grid{grid-template-columns:1fr;gap:12px}
+								.grid{grid-template-columns:1fr}
 							}
 
 						</style>
@@ -814,44 +831,6 @@ async function KV(request, env, txt = 'ADD.txt', guest) {
 								` : '<p class="muted">请绑定 <strong>变量名称</strong> 为 <strong>KV</strong> 的 KV 命名空间</p>'}
 							</section>
 
-							<section class="card">
-								<div class="card-head"><h2>各类型自定义配置</h2><span class="hint">填了就原样返回；留空则由后端自动转换</span></div>
-								${hasKV ? `
-								<div class="fmt-list">
-									<div class="fmt-box">
-										<div class="fmt-head"><span class="badge">Auto</span><span class="hint">明文节点 / 混合链接</span></div>
-										<textarea class="editor" id="fmt_auto" placeholder="粘贴 Auto 类型要下发的完整内容；留空则自动转换">${escapeHTML(customMap.auto)}</textarea>
-										<div class="save-row"><button class="save-btn" onclick="saveFormat('auto', this)">保存 Auto</button><span class="save-status" id="status_auto"></span></div>
-									</div>
-									<div class="fmt-box">
-										<div class="fmt-head"><span class="badge">Base64</span><span class="hint">Base64 编码串</span></div>
-										<textarea class="editor" id="fmt_b64" placeholder="粘贴 Base64 订阅内容；留空则自动转换">${escapeHTML(customMap.b64)}</textarea>
-										<div class="save-row"><button class="save-btn" onclick="saveFormat('b64', this)">保存 Base64</button><span class="save-status" id="status_b64"></span></div>
-									</div>
-									<div class="fmt-box">
-										<div class="fmt-head"><span class="badge">Clash</span><span class="hint">完整 Clash / Mihomo YAML</span></div>
-										<textarea class="editor" id="fmt_clash" placeholder="粘贴完整 Clash YAML 配置；留空则自动转换">${escapeHTML(customMap.clash)}</textarea>
-										<div class="save-row"><button class="save-btn" onclick="saveFormat('clash', this)">保存 Clash</button><span class="save-status" id="status_clash"></span></div>
-									</div>
-									<div class="fmt-box">
-										<div class="fmt-head"><span class="badge">Sing-box</span><span class="hint">完整 Sing-box JSON</span></div>
-										<textarea class="editor" id="fmt_sb" placeholder="粘贴完整 Sing-box JSON；留空则自动转换">${escapeHTML(customMap.sb)}</textarea>
-										<div class="save-row"><button class="save-btn" onclick="saveFormat('sb', this)">保存 Sing-box</button><span class="save-status" id="status_sb"></span></div>
-									</div>
-									<div class="fmt-box">
-										<div class="fmt-head"><span class="badge">Surge</span><span class="hint">完整 Surge 配置</span></div>
-										<textarea class="editor" id="fmt_surge" placeholder="粘贴完整 Surge 配置；留空则自动转换">${escapeHTML(customMap.surge)}</textarea>
-										<div class="save-row"><button class="save-btn" onclick="saveFormat('surge', this)">保存 Surge</button><span class="save-status" id="status_surge"></span></div>
-									</div>
-									<div class="fmt-box">
-										<div class="fmt-head"><span class="badge">Loon</span><span class="hint">完整 Loon 配置</span></div>
-										<textarea class="editor" id="fmt_loon" placeholder="粘贴完整 Loon 配置；留空则自动转换">${escapeHTML(customMap.loon)}</textarea>
-										<div class="save-row"><button class="save-btn" onclick="saveFormat('loon', this)">保存 Loon</button><span class="save-status" id="status_loon"></span></div>
-									</div>
-								</div>
-								` : '<p class="muted">请绑定 <strong>变量名称</strong> 为 <strong>KV</strong> 的 KV 命名空间</p>'}
-							</section>
-
 							<footer class="foot">
 								${decodeURIComponent(atob('dGVsZWdyYW0lMjAlRTQlQkElQTQlRTYlQjUlODElRTclQkUlQTQlMjAlRTYlOEElODAlRTYlOUMlQUYlRTUlQTQlQTclRTQlQkQlQUMlN0UlRTUlOUMlQTglRTclQkElQkYlRTUlOEYlOTElRTclODklOEMhJTNDYnIlM0UKJTNDYSUyMGhyZWYlM0QlMjdodHRwcyUzQSUyRiUyRnQubWUlMkZDTUxpdXNzc3MlMjclM0VodHRwcyUzQSUyRiUyRnQubWUlMkZDTUxpdXNzc3MlM0MlMkZhJTNFJTNDYnIlM0UKLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tJTNDYnIlM0UKZ2l0aHViJTIwJUU5JUExJUI5JUU3JTlCJUFFJUU1JTlDJUIwJUU1JTlEJTgwJTIwU3RhciFTdGFyIVN0YXIhISElM0NiciUzRQolM0NhJTIwaHJlZiUzRCUyN2h0dHBzJTNBJTJGJTJGZ2l0aHViLmNvbSUyRmNtbGl1JTJGQ0YtV29ya2Vycy1TVUIlMjclM0VodHRwcyUzQSUyRiUyRmdpdGh1Yi5jb20lMkZjbWxpdSUyRkNGLVdvcmtlcnMtU1VCJTNDJTJGYSUzRSUzQ2JyJTNFCi0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLSUzQ2JyJTNFCiUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMyUyMw=='))}
 								<div class="ua">UA: <strong>${safeUserAgent}</strong></div>
@@ -859,43 +838,24 @@ async function KV(request, env, txt = 'ADD.txt', guest) {
 						</main>
 						<script>
 function showToast(msg){let t=document.getElementById('toast');if(!t){ t=document.createElement('div'); t.id='toast'; document.body.appendChild(t); }t.textContent=msg; t.classList.add('show');clearTimeout(t._tm); t._tm=setTimeout(()=>t.classList.remove('show'),1500);}
-						function fallbackCopyText(text){
-							return new Promise(function(resolve){
-								try{
-									const ta=document.createElement('textarea');
-									ta.value=text;
-									ta.style.position='fixed';ta.style.top='-9999px';ta.style.opacity='0';
-									document.body.appendChild(ta);ta.focus();ta.select();
-									let ok=false;
-									try{ok=document.execCommand('copy');}catch(e){ok=false;}
-									document.body.removeChild(ta);
-									resolve(ok);
-								}catch(e){resolve(false);}
-							});
-						}
-							async function copyToClipboard(text, qrcode){
-								const qrcodeDiv=document.getElementById(qrcode);
-								let copied=false;
-								if(navigator.clipboard && navigator.clipboard.writeText){
-									try{ await navigator.clipboard.writeText(text); copied=true; }
-									catch(e){ copied=await fallbackCopyText(text); }
-								} else {
-									copied=await fallbackCopyText(text);
-								}
-								if(!copied){ showToast('复制失败，请手动选择链接复制'); return; }
-								showToast('已复制到剪贴板');
-								if(qrcodeDiv.childElementCount>0){ qrcodeDiv.innerHTML=''; return; }
-								qrcodeDiv.innerHTML='';
-								new QRCode(qrcodeDiv,{
-									text:text,
-									width:184,
-									height:184,
-									colorDark:"#000000",
-									colorLight:"#ffffff",
-									correctLevel:QRCode.CorrectLevel.Q,
-									scale:1
-								});
-							}
+						function copyToClipboard(text, qrcode) {
+						navigator.clipboard.writeText(text).then(() => {
+							showToast('已复制到剪贴板');
+						}).catch(err => {
+							console.error('复制失败:', err);
+						});
+						const qrcodeDiv = document.getElementById(qrcode);
+						qrcodeDiv.innerHTML = '';
+						new QRCode(qrcodeDiv, {
+							text: text,
+							width: 220, // 调整宽度
+							height: 220, // 调整高度
+							colorDark: "#000000", // 二维码颜色
+							colorLight: "#ffffff", // 背景颜色
+							correctLevel: QRCode.CorrectLevel.Q, // 设置纠错级别
+							scale: 1 // 调整像素颗粒度
+						});
+					}
 						
 					if (document.querySelector('.editor')) {
 						let timer;
@@ -1012,32 +972,6 @@ function showToast(msg){let t=document.getElementById('toast');if(!t){ t=documen
 						});
 					}
 
-					async function saveFormat(key, button){
-						const ta = document.getElementById('fmt_' + key);
-						const status = document.getElementById('status_' + key);
-						if(!ta){ return; }
-						const content = ta.value || '';
-						button.disabled = true;
-						button.textContent = '保存中…';
-						try{
-							const resp = await fetch(window.location.href, {
-								method: 'POST',
-								headers: {'Content-Type': 'application/json;charset=UTF-8'},
-								body: JSON.stringify({key: key, content: content}),
-								cache: 'no-cache'
-							});
-							if(!resp.ok){ throw new Error('HTTP ' + resp.status); }
-							ta.defaultValue = content;
-							const now = new Date().toLocaleString();
-							if(status){ status.textContent = '已保存 ' + now; }
-							button.textContent = '保存';
-							button.disabled = false;
-						}catch(e){
-							if(status){ status.textContent = '保存失败: ' + e.message; }
-							button.textContent = '保存';
-							button.disabled = false;
-						}
-					}
 					function toggleNotice() {
 						const noticeContent = document.getElementById('noticeContent');
 						const noticeToggle = document.getElementById('noticeToggle');
