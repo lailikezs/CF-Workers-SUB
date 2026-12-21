@@ -105,8 +105,8 @@
 | TGTOKEN | `6894123456:XXXXXXXXXX0qExVsBPUhHDAbXXXXXqWXgBA` | ❌ | 发送TG通知的机器人token | 
 | TGID | `6946912345` | ❌ | 接收TG通知的账户数字ID | 
 | SUBNAME | `CF-Workers-SUB` | ❌ | 订阅名称 |
-| SUBAPI | `SUBAPI.cmliussss.net` | ❌ | clash、singbox等 订阅转换后端 | 
-| SUBCONFIG | [https://raw.github.../ACL4SSR_Online_MultiCountry.ini](https://raw.githubusercontent.com/cmliu/ACL4SSR/main/Clash/config/ACL4SSR_Online_MultiCountry.ini) | ❌ | clash、singbox等 订阅转换配置文件 | 
+| SUBAPI | `SUBAPI.cmliussss.net` | ❌ | Clash、Surge、Loon 等订阅转换后端 |
+| SUBCONFIG | [https://raw.github.../ACL4SSR_Online_MultiCountry.ini](https://raw.githubusercontent.com/cmliu/ACL4SSR/main/Clash/config/ACL4SSR_Online_MultiCountry.ini) | ❌ | Clash、Surge、Loon 等订阅转换配置文件 |
 
 
 ## ⚠️ 注意事项
@@ -144,11 +144,10 @@
 |---|---|---|
 | Base64 | 已生成的 Base64 订阅正文 / 通用节点正文 | `/Lues.txt?token=Lues&b64` |
 | Clash / Mihomo | 完整 YAML 配置 | `/Lues.yaml?token=Lues&clash` |
-| sing-box | 完整 JSON 配置 | `/Lues.json?token=Lues&sb` |
 | Surge | 完整 Surge 配置 | `/Lues.conf?token=Lues&surge` |
 | Loon | 完整配置内容 | `/Lues.conf?token=Lues&loon` |
 
-五种格式分别保存到 KV 的 `FORMATS.json`，访问对应链接时按格式返回原始正文。文件名为订阅名加对应扩展名；留空时返回 404。
+四种格式分别保存到 KV 的 `FORMATS.json`，访问对应链接时按格式返回原始正文。文件名为订阅名加对应扩展名；留空时返回 404。
 
 **部署要求：** 需要绑定变量名为 `KV` 的 Cloudflare KV 命名空间。原有 `TOKEN` / `GUEST` 入口变量仍然有效。
 
